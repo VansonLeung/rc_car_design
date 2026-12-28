@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --mode pages --base ./ --outDir dist-pages",
+    "test:pages": "node ../tests/browser.mjs --pages",
     "test": "node ../tests/browser.mjs"
   },
   "dependencies": {

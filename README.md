@@ -2,7 +2,11 @@
 
 Design an electric rear-drive RC car in six local labs. Each profile combines two steering layouts with a shared vehicle, body and imported parts. The [lab guide](docs/LABS.md) explains the controls, prototype exports, model limits and what to measure next.
 
-## Launch
+## Open the [live workbench](https://vansonleung.github.io/rc_car_design/)
+
+The GitHub Pages edition runs all six labs in the browser. It calculates steering locally and stores saved profiles and imported STLs in this browser's IndexedDB. Use **Export → Download full car profile** for a backup or to transfer a design to the local app. Clearing site data removes saved designs. The two example profiles are included in both editions.
+
+## Launch locally
 
 Run `./run.sh` from this folder or choose **Terminal → Run Task → RC: Launch Steering Lab** in VS Code. Open [RC Workbench](http://127.0.0.1:8741) on the same computer. Leave the terminal running. Stop it with Control-C.
 
@@ -76,3 +80,15 @@ npm --prefix web test
 ```
 
 The browser test uses installed Chrome, a temporary profiles folder and port 18741. It blocks external browser requests and exercises rack dragging, comparison, collision and invalid states, CSV export, print rendering, mobile width, saving, reopening and external edit conflicts. It also checks all six tabs, STL mesh closure and winding, saved part placement, body export limits and driving telemetry.
+
+
+## GitHub Pages build
+
+The deployed site uses the root of the `gh-pages` branch. After installing the dependencies, build the standalone site and run its browser tests.
+
+```sh
+npm --prefix web run build:pages
+npm --prefix web run test:pages
+```
+
+The test serves the build under `/rc_car_design/` on port 18742 and checks that requests stay under that path. The Python suite compares the browser solver against the local geometry engine when the web dependencies are installed. To publish an update, replace the site files on `gh-pages` with the contents of `web/dist-pages/`, keep the empty `.nojekyll` file, then commit and push that branch. Pushing `main` alone leaves the live site unchanged.

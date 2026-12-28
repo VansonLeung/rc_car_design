@@ -76,12 +76,18 @@ export function worst(rows: Pose[]) {
         Number(b.status === "Overlap") - Number(a.status === "Overlap"),
     )[0];
 }
+export const pagesBuild = import.meta.env.MODE === "pages";
 export async function api(
   path: string,
   body?: unknown,
   method = "POST",
   signal?: AbortSignal,
 ) {
+  if (pagesBuild) {
+    const { pagesApi } = await import("./pages");
+    signal?.throwIfAborted();
+    return pagesApi(path, body);
+  }
   const response = await fetch("/api/" + path, {
     method: body ? method : "GET",
     body: JSON.stringify(body),

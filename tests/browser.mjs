@@ -1,7 +1,14 @@
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, copyFile, readFile, rm, appendFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  symlink,
+  copyFile,
+  readFile,
+  rm,
+  appendFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,12 +20,23 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const dir = await mkdtemp(join(tmpdir(), "rc-lab-test-"));
 await copyFile(join(root, "profiles/Example.json"), join(dir, "Example.json"));
 await copyFile(join(root, "profiles/Drift.json"), join(dir, "Drift.json"));
-const url = "http://127.0.0.1:18741";
-const server = spawn("./run.sh", [], {
-  cwd: root,
-  env: { ...process.env, RC_PORT: "18741", RC_PROFILES: dir },
-  stdio: "inherit",
-});
+const pages = process.argv.includes("--pages");
+if (pages)
+  await symlink(join(root, "web/dist-pages"), join(dir, "rc_car_design"));
+const url = pages
+  ? "http://127.0.0.1:18742/rc_car_design/"
+  : "http://127.0.0.1:18741";
+const server = spawn(
+  pages ? "python3" : "./run.sh",
+  pages
+    ? ["-m", "http.server", "18742", "--bind", "127.0.0.1", "--directory", dir]
+    : [],
+  {
+    cwd: root,
+    env: { ...process.env, RC_PORT: "18741", RC_PROFILES: dir },
+    stdio: "inherit",
+  },
+);
 let browser;
 try {
   for (let n = 0; n < 60; n++) {
@@ -34,13 +52,21 @@ try {
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "chrome",
   });
-  const p = await browser.newPage({ viewport: { width: 1320, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1320, height: 900 },
+  });
+  const p = await context.newPage();
   const failures = [];
   p.on("pageerror", (e) => failures.push(e.message));
   p.on("dialog", (d) => d.accept());
   p.setDefaultTimeout(4000);
   await p.route("**/*", (route) => {
-    if (new URL(route.request().url()).origin === url) return route.continue();
+    if (
+      pages
+        ? route.request().url().startsWith(url)
+        : new URL(route.request().url()).origin === url
+    )
+      return route.continue();
     failures.push(route.request().url());
     return route.abort();
   });
@@ -246,7 +272,19 @@ try {
   await click("Trial");
   await check(".profile", "Trial");
   await check(".compare", "4.58 mm");
-  await appendFile(join(dir, "Trial.json"), "\n");
+  if (pages) {
+    const other = await p.context().newPage();
+    await other.goto(url);
+    const press = (name) =>
+      other.getByRole("button", { name, exact: true }).click();
+    await press("Open profile");
+    await press("Trial");
+    await other.locator(".profile").filter({ hasText: "Trial" }).waitFor();
+    await press("Save");
+    await press("Save profile");
+    await other.locator(".toast").waitFor();
+    await other.close();
+  } else await appendFile(join(dir, "Trial.json"), "\n");
   await click("Save");
   await click("Save profile");
   await check("dialog", "File changed");

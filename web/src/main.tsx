@@ -57,6 +57,7 @@ import { Print } from "./Print";
 import { Comparison } from "./Comparison";
 import {
   api,
+  pagesBuild,
   fmt,
   signed,
   ids,
@@ -351,7 +352,11 @@ function Workbench({ initial }: { initial: FileData }) {
       );
       setFile({ profile: p, name: dest, revision: data.revision });
       close();
-      say("Saved profiles/" + dest + ".json");
+      say(
+        pagesBuild
+          ? "Saved in this browser · " + dest
+          : "Saved profiles/" + dest + ".json",
+      );
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -748,8 +753,10 @@ function Workbench({ initial }: { initial: FileData }) {
                   />
                 </label>
                 <p>
-                  Saves both steering setups, the shared car and any imported
-                  parts in one local profile. Enter a new name to save a copy.
+                  {pagesBuild
+                    ? "Saves this car and imported parts in this browser only. Download a backup from Export before clearing site data."
+                    : "Saves both steering setups, the shared car and any imported parts in one local profile."}{" "}
+                  Enter a new name to save a copy.
                 </p>
                 <button disabled={busy || !name.trim()} className="primary">
                   <Save />
