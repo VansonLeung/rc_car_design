@@ -1,9 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Activity, Pause, Play, RotateCcw } from "lucide-react";
-import { Controls, Slider, Metrics } from "./LabControls";
+import { Controls, Slider, Metrics, VehicleField } from "./LabControls";
 import { FitChecks } from "./FitChecks";
-import { clamp, drive, servo, rad, download, type LabProps } from "./vehicle";
+import {
+  clamp,
+  defaults,
+  drive,
+  servo,
+  rad,
+  download,
+  type LabProps,
+} from "./vehicle";
 import { fmt } from "./model";
+
+import { conePositions, paintCourse } from "./course";
+const Onboard = lazy(() => import("./Onboard"));
+const cameraSettings = [
+  "cameraPitch",
+  "cameraYaw",
+  "cameraRoll",
+  "cameraFov",
+] as const;
 
 export const start = () => ({
   x: -4,
@@ -104,6 +121,7 @@ function draw(
   trail: number[][],
   course: string,
   follow: boolean,
+  minimap: boolean,
 ) {
   const { v, g } = lab;
   const w = ctx.canvas.width,
@@ -120,50 +138,8 @@ function draw(
     w / 2 - (follow ? zoom * s.x : 0),
     h / 2 - (follow ? zoom * s.y : 0),
   );
-  ctx.fillStyle = "#1b222a";
-  ctx.fillRect(-9, -6, 18, 12);
-  ctx.strokeStyle = "#29333e";
-  ctx.lineWidth = 0.012;
-  for (let i = -8; i <= 8; i++) {
-    ctx.beginPath();
-    ctx.moveTo(i, -5);
-    ctx.lineTo(i, 5);
-    ctx.moveTo(-8, i);
-    ctx.lineTo(8, i);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = "#9ca8ae";
-  ctx.lineWidth = 0.08;
-  ctx.strokeRect(-7.8, -4.8, 15.6, 9.6);
-  ctx.setLineDash([0.4, 0.4]);
-  ctx.strokeStyle = "#e16a45";
-  ctx.strokeRect(-7.8, -4.8, 15.6, 9.6);
-  ctx.setLineDash([]);
-  ctx.strokeStyle = "#54616f";
-  ctx.lineWidth = 0.035;
-  if (course === "Skidpad") {
-    for (const r of [1.6, 3.4, 2.5]) {
-      ctx.setLineDash(r === 2.5 ? [0.18, 0.24] : []);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r + 3, r, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  } else {
-    ctx.setLineDash([0.2, 0.2]);
-    ctx.beginPath();
-    ctx.moveTo(-7, 2.5);
-    ctx.lineTo(7, 2.5);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-  const cones =
-    course === "Skidpad"
-      ? Array.from({ length: 18 }, (_, i) => [
-          4.6 * Math.cos((i * Math.PI) / 9),
-          1.6 * Math.sin((i * Math.PI) / 9),
-        ])
-      : Array.from({ length: 6 }, (_, i) => [i * 1.7 - 2, 2.5]);
-  for (const [x, y] of cones) {
+  paintCourse(ctx, course);
+  for (const [x, y] of conePositions(course)) {
     ctx.fillStyle = "#ee8650";
     ctx.beginPath();
     ctx.arc(x, y, 0.095, 0, 7);
@@ -171,13 +147,8 @@ function draw(
     ctx.fillStyle = "#fee2cb";
     ctx.fillRect(x - 0.033, y - 0.033, 0.066, 0.066);
   }
-  for (let j = 0; j < 2; j++)
-    for (let i = 0; i < 12; i++) {
-      ctx.fillStyle = (i + j) % 2 ? "#e9eceb" : "#303841";
-      ctx.fillRect(-4.6 + j * 0.14, 1.66 + i * 0.14, 0.14, 0.14);
-    }
   ctx.strokeStyle = "#56dfbe";
-  ctx.lineWidth = 0.035;
+  ctx.lineWidth = minimap ? 0.11 : 0.035;
   ctx.beginPath();
   trail.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
@@ -185,6 +156,22 @@ function draw(
     width = v.bodyW / 1000;
   ctx.save();
   ctx.translate(s.x, s.y);
+  if (minimap) {
+    ctx.rotate(s.a);
+    ctx.beginPath();
+    ctx.moveTo(0.87, 0);
+    ctx.lineTo(-0.52, -0.5);
+    ctx.lineTo(-0.32, 0);
+    ctx.lineTo(-0.52, 0.5);
+    ctx.closePath();
+    ctx.fillStyle = "#80ffe0";
+    ctx.fill();
+    ctx.strokeStyle = "#08161c";
+    ctx.lineWidth = 0.09;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
   if (speed(s) > 0.03) {
     ctx.strokeStyle = "#56dfbe";
     ctx.lineWidth = 0.019;
@@ -249,6 +236,15 @@ export function TestingLab({ lab }: { lab: LabProps }) {
     pressed = useRef(new Set<string>()),
     trail = useRef<number[][]>([]),
     record = useRef<string[]>([]);
+  const [onboard, setOnboard] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+  const [cameraIndex, chooseCamera] = useState(0);
+  const cameras = lab.workshop.placements.filter(
+    (p) => (lab.workshop.library[p.part]?.template ?? p.part) === "camera",
+  );
+  const cameraCount = Number(lab.v.kiosk) + cameras.length;
+  const fpv = onboard && cameraCount > 0;
+  const camera = cameras[cameraIndex - Number(lab.v.kiosk)];
   const [lost, setLost] = useState(false);
   const lossAt = useRef(0);
   const [inspection, setInspection] = useState<string[]>([]);
@@ -359,7 +355,7 @@ export function TestingLab({ lab }: { lab: LabProps }) {
           );
         }
       }
-      draw(ctx, s, current.current, trail.current, course, follow);
+      draw(ctx, s, current.current, trail.current, course, follow, fpv);
       if (running) {
         report({ ...s });
         handle = requestAnimationFrame(frame);
@@ -367,7 +363,7 @@ export function TestingLab({ lab }: { lab: LabProps }) {
     };
     frame(last);
     return () => cancelAnimationFrame(handle);
-  }, [running, course, lab.v, lab.g, lab.rows, follow, lost]);
+  }, [running, course, follow, lost, fpv]);
   useEffect(() => {
     if (!running)
       draw(
@@ -380,8 +376,19 @@ export function TestingLab({ lab }: { lab: LabProps }) {
         trail.current,
         course,
         follow,
+        fpv,
       );
-  }, [snapshot, lab.command, running, course, follow]);
+  }, [
+    snapshot,
+    lab.command,
+    lab.v,
+    lab.g,
+    lab.rows,
+    running,
+    course,
+    follow,
+    fpv,
+  ]);
   const steering = servo(
     lab.v,
     lab.g,
@@ -394,6 +401,7 @@ export function TestingLab({ lab }: { lab: LabProps }) {
       <Controls
         lab={lab}
         title="Test conditions"
+        resetFields={cameraCount ? [...cameraSettings] : []}
         groups={
           lab.v.kiosk
             ? [
@@ -406,6 +414,46 @@ export function TestingLab({ lab }: { lab: LabProps }) {
             : [["Vehicle & surface", ["mass", "grip", "thrust"]]]
         }
       >
+        {fpv && (
+          <div className="presetControls cameraSettings">
+            <strong>Onboard camera</strong>
+            {cameraCount > 1 && (
+              <label>
+                Camera position
+                <select
+                  value={cameraIndex}
+                  onChange={(e) => chooseCamera(+e.target.value)}
+                >
+                  {lab.v.kiosk && <option value={0}>Roof camera</option>}
+                  {cameras.map((p, i) => (
+                    <option key={p.id} value={i + Number(lab.v.kiosk)}>
+                      {i + 1} ·{" "}
+                      {lab.workshop.library[p.part]?.name ?? "Added camera"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {cameraSettings.map((k) => (
+              <VehicleField key={k} field={k} lab={lab} />
+            ))}
+            <small>
+              Negative pitch looks down. Positive yaw looks right. The field of
+              view is measured horizontally.
+            </small>
+            <button
+              onClick={() =>
+                lab.change(
+                  Object.fromEntries(
+                    cameraSettings.map((k) => [k, defaults[k]]),
+                  ),
+                )
+              }
+            >
+              Reset camera angles
+            </button>
+          </div>
+        )}
         {lab.v.kiosk && (
           <div className="presetControls">
             <button
@@ -536,13 +584,34 @@ export function TestingLab({ lab }: { lab: LabProps }) {
               <option>Slalom</option>
             </select>
           </h2>
-          <canvas
-            aria-label="Driving course"
-            width="1440"
-            height="900"
-            className="track"
-            ref={canvas}
-          />
+          <div className={fpv ? "track onboardTrack" : "track"}>
+            {fpv && (
+              <Suspense
+                fallback={<div className="labWait">Loading camera…</div>}
+              >
+                <Onboard
+                  lab={lab}
+                  course={course}
+                  pose={snapshot}
+                  mount={camera}
+                  unavailable={() => {
+                    setOnboard(false);
+                    setCameraError(true);
+                  }}
+                />
+                <div className="cameraHud">
+                  FPV <b>{(speed(snapshot) * 3.6).toFixed(1)} km/h</b>
+                </div>
+              </Suspense>
+            )}
+            <canvas
+              aria-label="Driving course"
+              width="1440"
+              height="900"
+              className="courseMap"
+              ref={canvas}
+            />
+          </div>
           <div className="exportParts">
             <button
               className="primary"
@@ -558,13 +627,36 @@ export function TestingLab({ lab }: { lab: LabProps }) {
               <RotateCcw />
               Reset
             </button>
-            <button aria-pressed={follow} onClick={() => setFollow(!follow)}>
-              {follow ? "Full course" : "Follow car"}
+            <button
+              aria-pressed={follow}
+              onClick={() => {
+                if (fpv) setOnboard(false);
+                else setFollow(!follow);
+              }}
+            >
+              {follow || fpv ? "Full course" : "Follow car"}
             </button>
+            {cameraCount > 0 && (
+              <button
+                aria-pressed={fpv}
+                onClick={() => {
+                  setCameraError(false);
+                  setFollow(false);
+                  setOnboard(!fpv);
+                }}
+              >
+                Onboard camera
+              </button>
+            )}
             <button disabled={!record.current.length} onClick={save}>
               Telemetry CSV
             </button>
           </div>
+          {cameraError && (
+            <div role="alert" className="errorBox">
+              Onboard view requires WebGL. The overhead map is still available.
+            </div>
+          )}
           {error && <div className="errorBox">{error}</div>}
           <div className="pad">
             {[
@@ -604,11 +696,13 @@ export function TestingLab({ lab }: { lab: LabProps }) {
             ]}
           />
           <p className="testHint">
-            16 × 10 m · 1 m grid. The white arrow shows heading. The mint line
-            shows travel direction. Start the test, then hold WASD or arrow
-            keys. Space brakes. Releasing a key returns to the slider setting.
-            Cones are markers. The course uses a simplified rear-drive model
-            with limited tyre grip.
+            {fpv
+              ? "Simulated camera view. Adjust the angles in Test conditions. The mint arrow on the map shows car heading."
+              : "16 × 10 m · 1 m grid. The white arrow shows heading. The mint line shows travel direction."}{" "}
+            Start the test, then hold WASD or arrow keys. Space brakes.
+            Releasing a key returns to the slider setting. Cones are markers.
+            The course uses a simplified rear-drive model with limited tyre
+            grip.
           </p>
         </div>
         <FitChecks lab={lab} />

@@ -80,6 +80,10 @@ class Vehicle(Model):
     accelLimit: float = Field(2, ge=0.1, le=15, title="Acceleration limit")
     lossBrake: float = Field(4, ge=0.2, le=15, title="Signal loss braking")
     cameraFeed: Literal["esc", "battery"] = "esc"
+    cameraPitch: float = Field(-6, ge=-65, le=65, title="Camera pitch")
+    cameraYaw: float = Field(0, ge=-180, le=180, title="Camera yaw")
+    cameraRoll: float = Field(0, ge=-45, le=45, title="Camera roll")
+    cameraFov: float = Field(100, ge=45, le=140, title="Horizontal FOV")
     cameraSize: float = Field(16, ge=6, le=30, title="Camera width")
     escW: float = Field(40, ge=12, le=90, title="ESC width")
     escL: float = Field(58, ge=12, le=120, title="ESC length")

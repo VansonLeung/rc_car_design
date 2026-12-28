@@ -318,6 +318,7 @@ function Gear({
         ))}
         <circle r={r * 0.31} fill={tint} />
         <circle r={r * 0.14} fill="#0a0e14" />
+        <circle cx={r * 0.85} r={r * 0.085} fill="#f6ffc5" />
         <circle
           r={r}
           stroke="white"
@@ -392,16 +393,15 @@ export function MotorLab({ lab }: { lab: LabProps }) {
             <button onClick={() => mount(!mounted)}>
               {mounted ? "Gear diagram" : "Mounted drive"}
             </button>
-            {!mounted && (
-              <button onClick={() => play(!spin)}>
-                {spin ? "Pause gears" : "Run gears"}
-              </button>
-            )}
+            <button onClick={() => play(!spin)}>
+              {spin ? "Pause gears" : "Run gears"}
+            </button>
           </h2>
           {mounted ? (
             <div className="sceneBox">
               <CarScene
-                lab={lab}
+                lab={spin ? lab : { ...lab, throttle: 0 }}
+                animateDrive
                 body={false}
                 opacity={1}
                 hardware
@@ -445,6 +445,34 @@ export function MotorLab({ lab }: { lab: LabProps }) {
                   height={v.shaftD}
                   fill="#aaa"
                 />
+                <circle
+                  cx={-v.motorL * 0.29}
+                  cy={-v.motorD * 0.31}
+                  r={v.motorD * 0.12}
+                  fill="#111c25"
+                  stroke="#8297a3"
+                  strokeWidth=".35"
+                />
+                <g
+                  transform={`translate(${-v.motorL * 0.29} ${-v.motorD * 0.31})`}
+                >
+                  <path
+                    d={`M0 0 V${-v.motorD * 0.095}`}
+                    stroke="#7dfadd"
+                    strokeWidth={v.motorD * 0.05}
+                  >
+                    {rate !== 0 && (
+                      <animateTransform
+                        attributeName="transform"
+                        type="rotate"
+                        from="0"
+                        to={rate > 0 ? "360" : "-360"}
+                        dur={Math.abs(1 / rate) + "s"}
+                        repeatCount="indefinite"
+                      />
+                    )}
+                  </path>
+                </g>
                 <rect
                   x={-v.motorL * 0.42}
                   width={v.motorL * 0.84}
@@ -560,10 +588,13 @@ export function MotorLab({ lab }: { lab: LabProps }) {
             </p>
           )}
           <p>
-            The gear diagram looks along the motor shaft and slows rotation for
-            visibility. The axle drives through a separate final reduction.
-            No-load speed assumes linear throttle, nominal voltage and{" "}
-            {g.diameter} mm tyres. Tooth outlines are illustrative.
+            {mounted
+              ? "The cutaway shows the rotor inside the fixed motor housing."
+              : "The gear diagram looks along the motor shaft."}{" "}
+            Rotation is slowed for visibility. The axle drives through a
+            separate final reduction. No-load speed assumes linear throttle,
+            nominal voltage and {g.diameter} mm tyres. Tooth outlines are
+            illustrative.
           </p>
         </div>
       </section>

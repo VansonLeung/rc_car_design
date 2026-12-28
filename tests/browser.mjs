@@ -353,13 +353,39 @@ try {
   await click("Restore template height");
   await click("3D assembly");
   assert.equal(await height.inputValue(), "7");
+  const sceneFrame = async () =>
+    p.locator(".scene canvas").evaluate((canvas) => canvas.toDataURL());
+  const testSpin = async () => {
+    const frame = await sceneFrame();
+    await wait(170);
+    assert.ok(
+      frame !== (await sceneFrame()),
+      "Drive preview should rotate under power",
+    );
+  };
   await check("output[aria-label='Motor direction']", "Forward");
+  await testSpin();
   await field("Motor input").fill("-50");
   await check("output[aria-label='Motor direction']", "Reverse");
   assert.equal(await grip("Motor input slider").inputValue(), "-50");
+  await testSpin();
   await click("Motor & throttle");
   assert.equal(await field("Throttle").inputValue(), "-50");
   await check(".metrics", "-12.07");
+  await click("Mounted drive");
+  await p.locator(".scene canvas").waitFor();
+  await testSpin();
+  await click("Pause gears");
+  await wait(100);
+  const still = await sceneFrame();
+  await wait(200);
+  assert.ok(
+    still === (await sceneFrame()),
+    "Paused drive must hold the rotor still",
+  );
+  await click("Run gears");
+  await click("Motor cutaway");
+  await click("Gear diagram");
   await click("3D assembly");
   await click("Stop motor");
   await check("output[aria-label='Motor direction']", "Stopped");
@@ -676,6 +702,10 @@ try {
   await click("Body designer");
   assert.equal(await field("Roof height").inputValue(), "122");
   await click("Testing");
+  assert.equal(
+    await p.getByRole("button", { name: "Onboard camera" }).count(),
+    0,
+  );
   await click("Follow car");
   await field("Test throttle").fill("12");
   await click("Start test");
@@ -849,6 +879,27 @@ try {
       );
       await click("Testing");
       assert.equal(await field("Forward limit").inputValue(), "6");
+      await click("Onboard camera");
+      const fpv = p.getByLabel("Onboard camera view");
+      await fpv.waitFor();
+      const initialFrame = await fpv.screenshot();
+      await field("Camera pitch").fill("-14");
+      await field("Camera yaw").fill("32");
+      await field("Camera roll").fill("8");
+      await field("Horizontal FOV").fill("84");
+      assert.ok(!initialFrame.equals(await fpv.screenshot()));
+      await click("Reset camera angles");
+      assert.equal(await field("Camera yaw").inputValue(), "0");
+      await p.getByLabel("Course", { exact: true }).selectOption("Slalom");
+      await field("Test throttle").fill("18");
+      const parked = await fpv.screenshot();
+      await click("Start test");
+      await wait(500);
+      await click("Pause");
+      assert.ok(!parked.equals(await fpv.screenshot()));
+      await click("Full course");
+      assert.equal(await fpv.count(), 0);
+      await click("Reset");
       await click("Simulate radio loss");
       await click("Restore radio");
       await p.getByText("Service checks", { exact: true }).click();

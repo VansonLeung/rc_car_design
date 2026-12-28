@@ -888,6 +888,34 @@
           "title": "Camerafeed",
           "type": "string"
         },
+        "cameraPitch": {
+          "default": -6,
+          "maximum": 65,
+          "minimum": -65,
+          "title": "Camera pitch",
+          "type": "number"
+        },
+        "cameraYaw": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Camera yaw",
+          "type": "number"
+        },
+        "cameraRoll": {
+          "default": 0,
+          "maximum": 45,
+          "minimum": -45,
+          "title": "Camera roll",
+          "type": "number"
+        },
+        "cameraFov": {
+          "default": 100,
+          "maximum": 140,
+          "minimum": 45,
+          "title": "Horizontal FOV",
+          "type": "number"
+        },
         "cameraSize": {
           "default": 16,
           "maximum": 30,

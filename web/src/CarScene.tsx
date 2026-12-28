@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Scan, Box, Move3D } from "lucide-react";
 import { bar, deck, imported, shell } from "./fabrication";
 import { bracket, bracketGeometry } from "./brackets";
+import { positionPart } from "./placement";
 import { referenceLab } from "./scaling";
 import {
   deckPose,
@@ -38,6 +39,7 @@ type SceneOptions = {
   selected: number;
   hardware: boolean;
   animateDrive?: boolean;
+  cutaway?: boolean;
   wiring?: WiringView;
   mounts?: import("./mounts").Kit;
   lift?: number;
@@ -66,6 +68,7 @@ export function buildCar(
     selected,
     hardware,
     animateDrive,
+    cutaway = true,
     wiring = "all",
     mounts,
     lift = 0,
@@ -88,6 +91,7 @@ export function buildCar(
     car = new T.Group();
   const rotors: T.Group[] = [];
   const gears: { mesh: T.Mesh; rate: number }[] = [];
+  const shafts: T.Group[] = [];
   let tag = "deck";
   const paint = (color: T.ColorRepresentation) =>
     new T.MeshStandardMaterial({
@@ -102,7 +106,7 @@ export function buildCar(
     x: number,
     y: number,
     z: number,
-    root = car,
+    root: T.Object3D = car,
   ) {
     const m = new T.Mesh(geometry, paint(color));
     m.userData.part = tag;
@@ -118,7 +122,7 @@ export function buildCar(
     y: number,
     z: number,
     color: T.ColorRepresentation,
-    root = car,
+    root: T.Object3D = car,
   ) => part(new T.BoxGeometry(w, l, h), color, x, y, z, root);
   const cyl = (
     r: number,
@@ -224,6 +228,7 @@ export function buildCar(
   const s = servo(v, g, command, rows),
     p = s.pose,
     driveInfo = drive(v, g, 0, lab.workshop);
+  const shaftDirection = driveInfo.bevel ? 1 : driveInfo.axis[0];
   // Crossmembers and axle carriers show the mechanical interfaces.
   const beamZ = h + 3 + e * 0.3;
   const nose = Math.min(g.railMax, 42);
@@ -917,19 +922,123 @@ export function buildCar(
       const flange = shaftPoint(caseR + 4);
       along(flange, shaftAxis, -1, 1, 6, orange);
     }
+
     for (const [index, motor] of d.motors.entries()) {
       tag = "motor";
       const face = new T.Vector3(...motor.face).addScaledVector(shaftAxis, e);
       const brushed = v.motorCode !== "Brushless";
-      along(
-        face,
+      const open = animateDrive && cutaway;
+      const radius = v.motorD / 2,
+        length = v.motorL;
+      const can = brushed ? 0xb6bcc0 : 0x475564;
+      // Local Y follows the shaft. Keep the inspection window facing up,
+      // including on inclined drives. Only the armature and shaft rotate.
+      const up = new T.Vector3(0, 0, 1).projectOnPlane(shaftAxis);
+      if (up.lengthSq() < 1e-8) up.set(1, 0, 0);
+      up.normalize();
+      const basis = new T.Matrix4().makeBasis(
+        shaftAxis.clone().cross(up),
         shaftAxis,
-        0,
-        v.motorL,
-        v.motorD / 2,
-        brushed ? 0xb6bcc0 : 0x475564,
-        48,
+        up,
       );
+      const shaft = new T.Group();
+      shaft.position.copy(face);
+      shaft.setRotationFromMatrix(basis);
+      shaft.name = "Motor shaft";
+      car.add(shaft);
+      shafts.push(shaft);
+      part(
+        new T.CylinderGeometry(v.shaftD / 2, v.shaftD / 2, 10, 24),
+        steel,
+        0,
+        -4,
+        0,
+        shaft,
+      );
+      box(
+        v.shaftD * 0.4,
+        7,
+        v.shaftD * 0.08,
+        0,
+        -5.5,
+        v.shaftD * 0.48,
+        orange,
+        shaft,
+      );
+      if (open) {
+        along(face, shaftAxis, 0, length * 0.13, radius, can, 48);
+        along(face, shaftAxis, length * 0.83, length, radius, can, 48);
+        const wall = part(
+          new T.CylinderGeometry(
+            radius,
+            radius,
+            length * 0.7,
+            32,
+            1,
+            true,
+            Math.PI / 2,
+            Math.PI,
+          ),
+          can,
+          ...face
+            .clone()
+            .addScaledVector(shaftAxis, length * 0.48)
+            .toArray(),
+        );
+        wall.setRotationFromMatrix(basis);
+        part(
+          new T.CylinderGeometry(
+            radius * 0.82,
+            radius * 0.82,
+            length * 0.72,
+            32,
+          ),
+          dark,
+          0,
+          length * 0.48,
+          0,
+          shaft,
+        );
+        // A marked shaft end is visible even looking straight down the axis.
+        part(
+          new T.CylinderGeometry(radius * 0.35, radius * 0.35, 0.6, 24),
+          steel,
+          0,
+          length + 1.3,
+          0,
+          shaft,
+        );
+        box(
+          radius * 0.14,
+          0.08,
+          radius * 0.29,
+          0,
+          length + 1.63,
+          radius * 0.15,
+          dark,
+          shaft,
+        );
+        for (let j = 0; j < 6; j++) {
+          const arc = new T.CylinderGeometry(
+            radius * 0.86,
+            radius * 0.86,
+            length * 0.64,
+            12,
+            1,
+            true,
+            (j * Math.PI) / 3,
+            Math.PI * 0.265,
+          );
+          part(
+            arc,
+            j === 0 ? 0x93fff0 : brushed ? 0xe98643 : 0x6d9ed1,
+            0,
+            length * 0.48,
+            0,
+            shaft,
+          );
+        }
+      } else along(face, shaftAxis, 0, length, radius, can, 48);
       if (v.kiosk && !brushed) {
         for (const side of [-1, 0, 1]) {
           const terminal = face
@@ -951,7 +1060,7 @@ export function buildCar(
             );
           along(terminal, shaftAxis, v.motorL, v.motorL + 3, 0.9, 0xe8b168);
         }
-      } else
+      } else if (!open)
         for (let i = 0; i < 8; i++)
           along(
             face,
@@ -970,7 +1079,6 @@ export function buildCar(
         v.motorD / 2 + 0.3,
         brushed ? 0x24282a : 0x305379,
       );
-      along(face, shaftAxis, -9, 1, v.shaftD / 2, steel);
       along(face, shaftAxis, -2, 0, v.motorD * 0.48, 0x507081);
       const anchor = face.clone();
       if (d.bevel) {
@@ -1030,7 +1138,18 @@ export function buildCar(
           );
         }
         if (animateDrive) {
-          const shaftDirection = d.bevel ? 1 : d.axis[0];
+          // One witness mark makes rotation readable on a symmetric gear.
+          const r = (v.module * v[key]) / 2;
+          box(
+            r * 0.23,
+            r * 0.14,
+            q.face + 0.04,
+            r * 0.79,
+            0,
+            q.face / 2,
+            pin ? 0xfdf6ce : orange,
+            gear,
+          );
           gears.push({
             mesh: gear,
             rate: shaftDirection * (pin ? 1 : -v.pinion / v.spur),
@@ -1444,28 +1563,9 @@ export function buildCar(
     nodes.set(instance.id, node);
     const parent = instance.parent ? nodes.get(instance.parent) : null;
     (parent ?? car).add(node);
-    node.position.set(instance.x, instance.y, instance.z + (parent ? 0 : e));
-    node.rotation.set(
-      instance.roll * rad,
-      instance.pitch * rad,
-      instance.yaw * rad,
-    );
     tag = instance.id;
     const spec = definition(lab, instance.part);
-    if (spec.joint !== "Fixed" && spec.minimum <= spec.maximum) {
-      const value = Math.max(
-        spec.minimum,
-        Math.min(spec.maximum, instance.displacement ?? 0),
-      );
-      const axis =
-        spec.axis === "X"
-          ? new T.Vector3(1, 0, 0)
-          : spec.axis === "Y"
-            ? new T.Vector3(0, 1, 0)
-            : new T.Vector3(0, 0, 1);
-      if (spec.joint === "Sliding") node.translateOnAxis(axis, value);
-      else node.rotateOnAxis(axis, value * rad);
-    }
+    positionPart(node, instance, spec, parent ? 0 : e);
     try {
       const placed = part(geometry(spec), spec.color, 0, 0, 0, node);
       if (!templates[instance.part]) placed.scale.setScalar(1 / unit);
@@ -1504,7 +1604,11 @@ export function buildCar(
       if (key === "battery" || key === "shell") obj.visible = false;
     }
     for (const m of [obj.material].flat()) {
-      if (style && !obj.userData.harness) {
+      if (
+        style &&
+        !obj.userData.harness &&
+        !shafts.includes(obj.parent as T.Group)
+      ) {
         // Leave glass, trim and chassis electronics separate from the skin
         // and deck. All linked part placements share their source finish.
         const surface =
@@ -1544,6 +1648,8 @@ export function buildCar(
             // The bottom of a forward-rolling tyre moves toward the rear.
             rotor.rotation.x -= motorRadians / driveInfo.ratio;
           }
+          for (const shaft of shafts)
+            shaft.rotateY(motorRadians * shaftDirection);
           for (const gear of gears) gear.mesh.rotateZ(motorRadians * gear.rate);
         }
       : undefined;
@@ -1563,6 +1669,7 @@ export function CarScene(options: SceneOptions) {
   latest.current = options;
   const bounds = useRef<T.Box3 | null>(null);
   const mount = useRef<HTMLDivElement>(null);
+  const motorAngle = useRef(0);
   const advanceDrive = useRef<((motorRadians: number) => void) | undefined>(
     undefined,
   );
@@ -1609,6 +1716,7 @@ export function CarScene(options: SceneOptions) {
     reset: (v: CameraView) => void;
   } | null>(null);
   const [view, setView] = useState<CameraView>("Orbit");
+  const [cutaway, setCutaway] = useState(true);
   const [studio, setStudio] = useState(false);
   const [fallback, setFallback] = useState(false);
   const { wheelbase: L, overhang, bodyW, roof, rearExtra } = options.lab.v;
@@ -1882,8 +1990,9 @@ export function CarScene(options: SceneOptions) {
         car,
         inspections,
         advanceDrive: advance,
-      } = buildCar(options, meshes.current, showHits, surfaces);
+      } = buildCar({ ...options, cutaway }, meshes.current, showHits, surfaces);
       advanceDrive.current = advance;
+      advance?.(motorAngle.current);
       obj.add(car);
       setChecks(inspections);
       if (options.solo && options.focus) {
@@ -1911,6 +2020,7 @@ export function CarScene(options: SceneOptions) {
     };
   }, [
     studio,
+    cutaway,
     showHits,
     options.lab.g,
     options.lab.v,
@@ -1942,7 +2052,7 @@ export function CarScene(options: SceneOptions) {
       !options.animateDrive ||
       !options.hardware ||
       !throttle ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
+      !advanceDrive.current
     )
       return;
     // Slow each shaft by the same factor so the gear motions are readable.
@@ -1953,13 +2063,22 @@ export function CarScene(options: SceneOptions) {
       const elapsed = Math.min((now - last) / 1000, 0.05);
       last = now;
       if (advanceDrive.current) {
-        advanceDrive.current(elapsed * radiansPerSecond);
+        const rotation = elapsed * radiansPerSecond;
+        motorAngle.current += rotation;
+        advanceDrive.current(rotation);
         setup.current?.render();
       }
       frame = requestAnimationFrame(tick);
     }
     return () => cancelAnimationFrame(frame);
-  }, [options.animateDrive, options.hardware, options.lab.throttle]);
+  }, [
+    options.animateDrive,
+    options.hardware,
+    options.lab.throttle,
+    options.lab.v,
+    options.lab.g,
+    options.lab.workshop,
+  ]);
   useLayoutEffect(() => {
     setup.current?.reset(view);
   }, [
@@ -1989,6 +2108,11 @@ export function CarScene(options: SceneOptions) {
         >
           <Scan />
         </button>
+        {options.animateDrive && options.hardware && (
+          <button aria-pressed={cutaway} onClick={() => setCutaway(!cutaway)}>
+            Motor cutaway
+          </button>
+        )}
         {!fallback && (
           <>
             <button aria-pressed={studio} onClick={() => setStudio((s) => !s)}>

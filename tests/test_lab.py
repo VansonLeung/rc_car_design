@@ -143,13 +143,16 @@ def test_shared_vehicle(tmp_path, monkeypatch):
     assert loaded["vehicle"]["mount"] == "right"
     assert loaded["vehicle"]["differential"] == "spool"
     assert loaded["vehicle"].get("rearClearance") is None
-    setup = dict(mount="bevel", motorTilt=90, gearClock=-40, differential="open",
+    assert loaded["vehicle"]["cameraFov"] == 100
+    setup = dict(cameraPitch=-12, cameraYaw=50, cameraRoll=-3, cameraFov=90,
+                 mount="bevel", motorTilt=90, gearClock=-40, differential="open",
                  clearance=5.5, rearClearance=7.25, frontSlot=2.1, rearSlot=3.4)
     assert client.put(path+"2", json=data | {"vehicle": setup}).status_code == 200
     saved = client.get(path+"2").json()["profile"]["vehicle"]
     assert setup.items() <= saved.items()
     assert loaded["A"] == data["A"] and loaded["B"] == data["B"]
-    for invalid in ({"rearClearance": 0}, {"frontSlot": 0}, {"rearSlot": 15},
+    for invalid in ({"cameraPitch": 90}, {"cameraYaw": 181}, {"cameraRoll": -46}, {"cameraFov": 0},
+                    {"rearClearance": 0}, {"frontSlot": 0}, {"rearSlot": 15},
                     {"wheelbase": 0}, {"pinion": 10.5}, {"mass": -1},
                     {"mount": "bad"}, {"motorCount": 3}, {"motorTilt": 181}, {"differential": "bad"},
                     {"parts": [{}]}, {"wall": 0}, {"paint": "invalid"}):

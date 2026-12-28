@@ -462,6 +462,7 @@ export default function SuspensionLab({ lab }: { lab: LabProps }) {
                 explode={0}
                 hubView={view === "Hub close-up" ? c : undefined}
                 wheelsOff={wheelsOff}
+                animateDrive={!front}
                 axleView={front ? "F" : "R"}
               />
             </div>

@@ -104,6 +104,10 @@ Select **RL** or **RR** in **Suspension**. Both corners share the **Rear drive**
 - Choose **Locked spool** for equal rear wheel speeds or **Open differential** for separate outputs. Set the open case width and diameter. The 3D preview shows the internal gears, cups and articulated half-shafts. **Output speed test** holds the carrier at 1,000 rpm. A +25% split gives 750 rpm at RL and 1,250 rpm at RR, preserving the mean. This split is a temporary illustration. The planar driving model does not calculate wheel slip or differential torque.
 - Try **Inclined**, **Twin motors** and **Open differential**, then cycle **Rear squat** with **Wheels off**. Watch how the half-shafts move between the output cups and wheel carriers. Review the bench checks for lateral shaft span and deck, gear and case clearance.
 
+In **3D assembly** or **Body designer**, turn on **Hardware** and try **Motor input** at +30% and −30%. Lower shell opacity if the body covers the motor. **Motor cutaway** opens the housing to show the rotating core. The mint stripe, shaft and pinion turn together while the motor housing, mounts and terminals stay fixed. Select **Stop motor** to stop rotation. A blocked gear mesh also stops the preview.
+
+For a closer view, choose **Motor & throttle → Mounted drive**. Use **Pause gears** to hold the current angle without changing the throttle. The animation is slowed to make direction and gear ratios visible. The speed readouts use the full calculated rate.
+
 Use **Motor & throttle** to set Kv, pack voltage, tooth counts, module, final reduction and motor dimensions.
 
 - Shaft spacing equals half the sum of the tooth counts times the module.
@@ -166,6 +170,16 @@ In **Testing**, try 12% throttle and a small steering command on the skidpad. Se
 The white arrow marks heading. The mint vector marks travel direction. Sideslip uses lateral speed relative to the magnitude of longitudinal speed, with positive slip to the right. The CSV samples estimated motion at 20 Hz. Course X increases right and Y down in metres, with positive yaw clockwise. Positive steering input turns left. The cones are visual targets. An unreachable linkage, front tyre/rail contact, impossible shaft spacing or a track boundary stops a run.
 
 The 120 Hz model uses the mean front wheel heading, a wheelbase-based turn rate and limited grip. Acceleration consumes part of the available lateral grip. The model omits independent tyre forces, suspension loads and gyro control. Treat a run as a way to compare settings. Real drift angle, speed and stability need calibration.
+
+### Drive from the onboard camera
+
+Choose a **Mall kiosk** drift or Formula 1 template and open **Testing → Onboard camera**. Start with the slalom at 15% throttle. You can switch back to **Full course** during the run. The small overhead map shows car heading and the path travelled.
+
+Adjust **Camera pitch**, **Camera yaw**, **Camera roll** and **Horizontal FOV** under **Test conditions** while moving or paused. Negative pitch looks down and positive yaw looks right. Use 180° yaw for a rearward view. **Reset camera angles** restores −6° pitch, zero yaw and roll, and a 100° horizontal field of view. The settings save with the vehicle and apply to each camera.
+
+The simulated view uses the roof lens position and the same course and car motion as the overhead map. It requires WebGL and runs locally without a camera stream. The camera angles affect the test view only. They leave the physical camera mount and print geometry unchanged.
+
+For another car, place a **Roof camera** part in the assembly. Its local +Y axis points forward. The simulator follows the part's position, rotation and parent transforms. **Camera position** selects among multiple installed cameras. The built-in roof view includes the shell. Manually placed camera views omit it so an internal mounting position remains usable.
 
 ## What to measure and build next
 

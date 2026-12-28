@@ -1,5 +1,5 @@
 import { createServer } from "vite";
-import { Mesh, Vector3, Box3, Triangle } from "three";
+import { Mesh, Vector3, Box3, Triangle, PerspectiveCamera } from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -773,6 +773,96 @@ try {
   near(twin.motors[0].across, -twin.motors[1].across);
   near(twin.speed, drive(defaults, lab.g, 100).speed);
   assert.equal(drive({ ...two, motorSpread: 10 }, lab.g, 100).valid, false);
+  // Motion is shaft-local and reversible even with a non-horizontal mounting.
+  for (const v of [
+    defaults,
+    { ...two, mount: "left" },
+    { ...defaults, mount: "bevel", motorTilt: 90 },
+  ]) {
+    const { car, advanceDrive } = buildCar(
+      {
+        lab: { ...rigid, v },
+        animateDrive: true,
+        hardware: true,
+        body: false,
+        explode: 0,
+      },
+      new Map(),
+    );
+    const shafts = car.children.filter((o) => o.name === "Motor shaft");
+    const gears = car.children.filter((o) => o.userData.part === "pinion");
+    const housing = car.children.find((o) => o.userData.part === "motor");
+    assert.equal(shafts.length, v.motorCount);
+    const q = shafts.map((o) => o.quaternion.clone()),
+      g = gears.map((o) => o.quaternion.clone()),
+      h = housing.quaternion.clone();
+    advanceDrive(0.53);
+    near(h.angleTo(housing.quaternion), 0);
+    for (const [i, shaft] of shafts.entries()) {
+      near(q[i].angleTo(shaft.quaternion), 0.53);
+      near(g[i].angleTo(gears[i].quaternion), 0.53);
+      const delta = shaft.quaternion.clone().multiply(q[i].clone().invert());
+      near(
+        delta.angleTo(
+          gears[i].quaternion.clone().multiply(g[i].clone().invert()),
+        ),
+        0,
+      );
+    }
+    advanceDrive(-0.53);
+    shafts.forEach((o, i) => near(q[i].angleTo(o.quaternion), 0));
+    car.traverse((o) => {
+      if (o.isMesh) {
+        o.geometry.dispose();
+        o.material.dispose();
+      }
+    });
+  }
+  const { cameraMount, aimCamera } =
+    await server.ssrLoadModule("/src/Onboard.tsx");
+  const cam = new PerspectiveCamera();
+  const camLab = {
+    ...lab,
+    v: { ...platform("Drift", 16, true).vehicle, cameraPitch: 0 },
+  };
+  const mount = cameraMount(camLab),
+    pose = { x: 0, y: 2, a: 0 };
+  aimCamera(cam, mount, pose, camLab, 2);
+  near(cam.position.z, (camLab.v.roof + 2.5 + camLab.v.cameraSize / 2) / 1000);
+  near(cam.position.y, -2);
+  near(cam.getWorldDirection(new Vector3()).x, 1);
+  camLab.v.cameraYaw = 90;
+  camLab.v.cameraPitch = -30;
+  camLab.v.cameraFov = 90;
+  aimCamera(cam, mount, pose, camLab, 2);
+  const direction = cam.getWorldDirection(new Vector3());
+  near(direction.z, -0.5);
+  near(direction.y, -Math.sqrt(0.75));
+  near(cam.projectionMatrix.elements[0], 1);
+  const parent = {
+    id: "root",
+    part: "plate",
+    x: 2,
+    y: 0,
+    z: 12,
+    roll: 0,
+    pitch: 0,
+    yaw: 90,
+  };
+  const child = {
+    ...parent,
+    id: "cam",
+    part: "camera",
+    x: 0,
+    y: 5,
+    z: 0,
+    yaw: 0,
+    parent: "root",
+  };
+  camLab.workshop = { ...emptyWorkshop, placements: [parent, child] };
+  const attached = cameraMount(camLab, child);
+  near(attached.position.x, (2 - 5 - camLab.v.cameraSize / 2) / 1000);
+  near(attached.position.z, (12 + camLab.v.cameraSize / 2) / 1000);
   const span = (v) =>
     bench({ ...lab, v }).find((c) => c.label === "Output / rear hubs").pass;
   assert.ok(span(defaults));
