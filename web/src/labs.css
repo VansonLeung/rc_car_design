@@ -448,3 +448,70 @@ select {
   color: #97e2fa;
   border-color: #4c7c91;
 }
+
+.coursePicker {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.coursePicker select {
+  font-weight: 500;
+  min-width: 0;
+}
+.courseInfo {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12px;
+  color: #b1becc;
+  padding: 9px 19px;
+}
+.courseInfo b {
+  font: 500 12px var(--mono);
+  color: #e8f4ff;
+}
+.courseTip {
+  color: #8ccbbf;
+}
+.lapHud {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  gap: 4px 13px;
+  width: max-content;
+  max-width: 96%;
+  flex-wrap: wrap;
+  font: 12px var(--mono);
+  color: #e3edf6;
+  border: 1px solid #445465;
+  background: #0a1724ef;
+  border-radius: 6px;
+  padding: 5px 10px;
+  pointer-events: none;
+}
+.lapHud b {
+  color: #76e1c2;
+}
+.lapHud[data-invalid="true"] b {
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .coursePicker .spacer {
+    flex-basis: 45%;
+  }
+  .coursePicker select {
+    flex: 1 1 40%;
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .lapHud {
+    font-size: 10px;
+    bottom: 2px;
+    padding: 2px 6px;
+    gap: 3px 6px;
+  }
+}

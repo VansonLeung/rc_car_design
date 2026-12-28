@@ -23,7 +23,7 @@ On a fresh checkout, the first launch uses uv, Python 3.12 and npm (tested with 
 5. In **Motor & throttle**, choose **Mounted drive** and move the throttle through zero. **Motor cutaway** shows the rotor and shaft turning inside the stationary housing.
 6. In **3D assembly**, place a battery or imported STL, move the steering and export a fit strip.
 7. In **Body designer**, shape the shell, reduce opacity and check the arches.
-8. In **Testing**, drive the skidpad or slalom and export telemetry. On a mall kiosk car, choose **Onboard camera** to try [first-person driving](docs/LABS.md#drive-from-the-onboard-camera).
+8. In **Testing**, choose one of [six race circuits](docs/LABS.md#choose-a-track), the skidpad or slalom. Keep the automatic track size or set a fixed footprint for comparisons. On a mall kiosk car, choose **Onboard camera** to try [first-person driving](docs/LABS.md#drive-from-the-onboard-camera).
 
 Save a copy under a new name. The example car and printable fit samples have yet to be validated on physical hardware.
 

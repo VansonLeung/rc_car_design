@@ -706,6 +706,15 @@ try {
     await p.getByRole("button", { name: "Onboard camera" }).count(),
     0,
   );
+  const course = p.getByLabel("Course", { exact: true });
+  const trackSize = p.getByLabel("Track size", { exact: true });
+  assert.equal(await course.locator("option").count(), 8);
+  await course.selectOption("Speed oval");
+  await trackSize.selectOption("16");
+  await check(".courseInfo", "2.25 m");
+  await trackSize.selectOption("32");
+  await check(".courseInfo", "4.50 m");
+  await trackSize.selectOption("0");
   await click("Follow car");
   await field("Test throttle").fill("12");
   await click("Start test");
@@ -879,6 +888,7 @@ try {
       );
       await click("Testing");
       assert.equal(await field("Forward limit").inputValue(), "6");
+      assert.equal(await course.inputValue(), "Mall loop");
       await click("Onboard camera");
       const fpv = p.getByLabel("Onboard camera view");
       await fpv.waitFor();
@@ -890,7 +900,20 @@ try {
       assert.ok(!initialFrame.equals(await fpv.screenshot()));
       await click("Reset camera angles");
       assert.equal(await field("Camera yaw").inputValue(), "0");
-      await p.getByLabel("Course", { exact: true }).selectOption("Slalom");
+      await course.selectOption("Grand Prix");
+      await trackSize.selectOption("6.4");
+      await field("Test throttle").fill("80");
+      await click("Start test");
+      await check(".lapHud", "Lap 1");
+      await click("Pause");
+      await trackSize.selectOption("12");
+      await check(".lapHud", "Grid");
+      assert.ok(
+        await p.getByRole("button", { name: "Telemetry CSV" }).isDisabled(),
+      );
+      assert.ok(!initialFrame.equals(await fpv.screenshot()));
+      await course.selectOption("Slalom");
+      assert.equal(await p.locator(".lapHud").count(), 0);
       await field("Test throttle").fill("18");
       const parked = await fpv.screenshot();
       await click("Start test");

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Pause, Play, RotateCcw } from "lucide-react";
 import { Controls, Slider, Metrics, VehicleField } from "./LabControls";
 import { FitChecks } from "./FitChecks";
@@ -13,7 +13,19 @@ import {
 } from "./vehicle";
 import { fmt } from "./model";
 
-import { conePositions, paintCourse } from "./course";
+import {
+  courseFit,
+  footprint,
+  makeCourse,
+  newLap,
+  paintCourse,
+  practiceCourses,
+  racingCourses,
+  recommendCourse,
+  trackWidths,
+  updateLap,
+  type Course,
+} from "./course";
 const Onboard = lazy(() => import("./Onboard"));
 const cameraSettings = [
   "cameraPitch",
@@ -22,9 +34,10 @@ const cameraSettings = [
   "cameraFov",
 ] as const;
 
-export const start = () => ({
-  x: -4,
-  y: 2.5,
+export const start = (course = makeCourse("Skidpad", 16)) => ({
+  course,
+  ...course.start,
+  lap: newLap(),
   a: 0,
   vx: 0,
   vy: 0,
@@ -111,7 +124,11 @@ export function step(s: State, lab: LabProps, keys: Set<string>, lost = false) {
   s.seconds += dt;
   s.distance += speed(s) * dt;
   s.peak = Math.max(speed(s), s.peak);
-  if (Math.abs(s.x) > 7.75 || Math.abs(s.y) > 4.75)
+  updateLap(s.lap, s.course, s.x, s.y, s.seconds);
+  if (
+    Math.abs(s.x) > 7.75 * s.course.scale ||
+    Math.abs(s.y) > 4.75 * s.course.scale
+  )
     return "Track boundary reached. Reset to start again.";
 }
 function draw(
@@ -119,14 +136,18 @@ function draw(
   s: State,
   lab: LabProps,
   trail: number[][],
-  course: string,
+  course: Course,
   follow: boolean,
   minimap: boolean,
 ) {
   const { v, g } = lab;
   const w = ctx.canvas.width,
     h = ctx.canvas.height,
-    zoom = Math.min(w / 16, h / 10) * (follow ? 3.5 : 1);
+    scale = course.scale,
+    length = (v.wheelbase + v.overhang * 2 + v.rearExtra) / 1000,
+    zoom =
+      Math.min(w / 16, h / 10) /
+      (follow ? clamp(length * 0.8, scale / 8, scale / 2) : scale);
   ctx.resetTransform();
   ctx.fillStyle = "#12181e";
   ctx.fillRect(0, 0, w, h);
@@ -138,8 +159,10 @@ function draw(
     w / 2 - (follow ? zoom * s.x : 0),
     h / 2 - (follow ? zoom * s.y : 0),
   );
+  ctx.save();
+  ctx.scale(scale, scale);
   paintCourse(ctx, course);
-  for (const [x, y] of conePositions(course)) {
+  for (const [x, y] of course.cones) {
     ctx.fillStyle = "#ee8650";
     ctx.beginPath();
     ctx.arc(x, y, 0.095, 0, 7);
@@ -147,16 +170,17 @@ function draw(
     ctx.fillStyle = "#fee2cb";
     ctx.fillRect(x - 0.033, y - 0.033, 0.066, 0.066);
   }
+  ctx.restore();
   ctx.strokeStyle = "#56dfbe";
-  ctx.lineWidth = minimap ? 0.11 : 0.035;
+  ctx.lineWidth = (minimap ? 0.11 : 0.035) * scale;
   ctx.beginPath();
   trail.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
-  const length = (v.wheelbase + v.overhang * 2 + v.rearExtra) / 1000,
-    width = v.bodyW / 1000;
+  const width = v.bodyW / 1000;
   ctx.save();
   ctx.translate(s.x, s.y);
   if (minimap) {
+    ctx.scale(scale, scale);
     ctx.rotate(s.a);
     ctx.beginPath();
     ctx.moveTo(0.87, 0);
@@ -172,12 +196,22 @@ function draw(
     ctx.restore();
     return;
   }
+  if (!follow && length < 0.32 * scale) {
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.27 * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = "#80ffe0";
+    ctx.lineWidth = 0.025 * scale;
+    ctx.stroke();
+  }
   if (speed(s) > 0.03) {
     ctx.strokeStyle = "#56dfbe";
-    ctx.lineWidth = 0.019;
+    ctx.lineWidth = 0.019 * scale;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo((0.6 * s.vx) / speed(s), (0.6 * s.vy) / speed(s));
+    ctx.lineTo(
+      (0.6 * scale * s.vx) / speed(s),
+      (0.6 * scale * s.vy) / speed(s),
+    );
     ctx.stroke();
   }
   ctx.rotate(s.a);
@@ -211,11 +245,13 @@ function draw(
   ctx.fillStyle = v.paint;
   ctx.fillRect(-length * 0.14, -width * 0.37, length * 0.19, width * 0.74);
   ctx.strokeStyle = "#f2f6ff";
-  ctx.lineWidth = 0.018;
+  ctx.translate(length * 0.54, 0);
+  ctx.scale(follow ? length * 2 : scale, follow ? length * 2 : scale);
+  ctx.lineWidth = 0.026;
   ctx.beginPath();
-  ctx.moveTo(length * 0.7, -0.08);
-  ctx.lineTo(length * 0.7 + 0.12, 0);
-  ctx.lineTo(length * 0.7, 0.08);
+  ctx.moveTo(0.06, -0.08);
+  ctx.lineTo(0.18, 0);
+  ctx.lineTo(0.06, 0.08);
   ctx.stroke();
   ctx.restore();
 }
@@ -231,8 +267,19 @@ const bindings: Record<string, string> = {
   ArrowRight: "ArrowRight",
 };
 export function TestingLab({ lab }: { lab: LabProps }) {
+  const [layout, setLayout] = useState(() => recommendCourse(lab));
+  const [fixedWidth, setFixedWidth] = useState(0);
+  // Keep the floor still if the driver changes grip or a kiosk limit mid-run.
+  const [runWidth, setRunWidth] = useState(0);
+  const fit = useMemo(
+    () => courseFit(lab, layout),
+    [lab.v, lab.g, lab.rows, lab.workshop, layout],
+  );
+  const width = fixedWidth || runWidth || fit.recommended;
+  const course = useMemo(() => makeCourse(layout, width), [layout, width]);
+  const cornerSpeed = Math.sqrt(lab.v.grip * 9.81 * fit.radius * course.scale);
   const canvas = useRef<HTMLCanvasElement>(null),
-    state = useRef(start()),
+    state = useRef(start(course)),
     pressed = useRef(new Set<string>()),
     trail = useRef<number[][]>([]),
     record = useRef<string[]>([]);
@@ -255,19 +302,23 @@ export function TestingLab({ lab }: { lab: LabProps }) {
     "Battery and motor condition",
   ];
   const [running, run] = useState(false),
-    [course, track] = useState("Skidpad"),
     [follow, setFollow] = useState(false),
     [error, warn] = useState(""),
-    [snapshot, report] = useState(start());
+    [snapshot, report] = useState(() => start(course));
   const current = useRef(lab);
   current.current = lab;
+  useEffect(() => {
+    state.current = start(course);
+    report({ ...state.current, lap: { ...state.current.lap } });
+  }, [course]);
   function reset() {
+    setRunWidth(0);
     run(false);
     setLost(false);
     setInspection([]);
     warn("");
-    state.current = start();
-    report(start());
+    state.current = start(course);
+    report({ ...state.current, lap: { ...state.current.lap } });
     trail.current = [];
     record.current = [];
     pressed.current.clear();
@@ -357,7 +408,7 @@ export function TestingLab({ lab }: { lab: LabProps }) {
       }
       draw(ctx, s, current.current, trail.current, course, follow, fpv);
       if (running) {
-        report({ ...s });
+        report({ ...s, lap: { ...s.lap } });
         handle = requestAnimationFrame(frame);
       }
     };
@@ -568,22 +619,85 @@ export function TestingLab({ lab }: { lab: LabProps }) {
       </Controls>
       <section className="workspace">
         <div className="card">
-          <h2>
+          <h2 className="coursePicker">
             <Activity />
             Driving test
             <span className="spacer" />
             <select
               aria-label="Course"
-              value={course}
+              value={layout}
               onChange={(e) => {
                 reset();
-                track(e.target.value);
+                setLayout(e.target.value);
               }}
             >
-              <option>Skidpad</option>
-              <option>Slalom</option>
+              <optgroup label="Race circuits">
+                {racingCourses.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
+              <optgroup label="Practice">
+                {practiceCourses.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </optgroup>
+            </select>
+            <select
+              aria-label="Track size"
+              value={fixedWidth}
+              onChange={(e) => {
+                reset();
+                setFixedWidth(+e.target.value);
+              }}
+            >
+              <option value={0}>
+                Auto · {footprint(fixedWidth ? fit.recommended : width)}
+              </option>
+              {trackWidths.map((w) => (
+                <option key={w} value={w}>
+                  {footprint(w)}
+                </option>
+              ))}
             </select>
           </h2>
+          <div className="courseInfo">
+            {course.path && (
+              <>
+                <span>
+                  <b>{(course.path.length * course.scale).toFixed(1)} m</b> lap
+                </span>
+                <span>
+                  <b>{(course.circuit.lane * course.scale).toFixed(2)} m</b>{" "}
+                  lane
+                </span>
+                <span>
+                  Tightest bend{" "}
+                  <b>
+                    ≈ {(Math.min(fit.speed, cornerSpeed) * 3.6).toFixed(1)} km/h
+                  </b>
+                </span>
+              </>
+            )}
+            <span>
+              Est. top speed <b>{(3.6 * fit.speed).toFixed(1)} km/h</b>
+            </span>
+            <span className="courseTip">
+              {course.circuit?.hint ??
+                (layout === "Slalom"
+                  ? "Weave between the cones."
+                  : "Hold a steady radius around the oval.")}
+            </span>
+            {width < fit.minWidth && (
+              <strong className="warning">
+                {Number.isFinite(fit.minWidth)
+                  ? "Tight fit for this car. Try a larger floor."
+                  : "Check steering travel in both directions."}
+              </strong>
+            )}
+            {!fixedWidth && !!runWidth && runWidth !== fit.recommended && (
+              <span>Reset to resize to {footprint(fit.recommended)}.</span>
+            )}
+          </div>
           <div className={fpv ? "track onboardTrack" : "track"}>
             {fpv && (
               <Suspense
@@ -611,12 +725,38 @@ export function TestingLab({ lab }: { lab: LabProps }) {
               className="courseMap"
               ref={canvas}
             />
+            {course.path && (
+              <div className="lapHud" data-invalid={snapshot.lap.invalid}>
+                <b>
+                  {snapshot.lap.offTrack
+                    ? "Off track"
+                    : snapshot.lap.invalid
+                      ? "Lap invalid"
+                      : snapshot.lap.started
+                        ? "Lap " + (snapshot.lap.laps + 1)
+                        : "Grid"}
+                </b>
+                <span>
+                  {snapshot.lap.started
+                    ? (snapshot.seconds - snapshot.lap.started).toFixed(2) +
+                      " s"
+                    : "Cross the line"}
+                </span>
+                {snapshot.lap.last > 0 && (
+                  <span>Last {snapshot.lap.last.toFixed(2)} s</span>
+                )}
+                {snapshot.lap.best > 0 && (
+                  <span>Best {snapshot.lap.best.toFixed(2)} s</span>
+                )}
+              </div>
+            )}
           </div>
           <div className="exportParts">
             <button
               className="primary"
               onClick={() => {
                 warn("");
+                setRunWidth(width);
                 run(!running);
               }}
             >
@@ -698,11 +838,13 @@ export function TestingLab({ lab }: { lab: LabProps }) {
           <p className="testHint">
             {fpv
               ? "Simulated camera view. Adjust the angles in Test conditions. The mint arrow on the map shows car heading."
-              : "16 × 10 m · 1 m grid. The white arrow shows heading. The mint line shows travel direction."}{" "}
-            Start the test, then hold WASD or arrow keys. Space brakes.
-            Releasing a key returns to the slider setting. Cones are markers.
-            The course uses a simplified rear-drive model with limited tyre
-            grip.
+              : `${footprint(width)} · ${+course.scale.toFixed(3)} m grid. The white arrow shows heading. The mint line shows travel direction.`}{" "}
+            {course.path &&
+              "Follow the chevrons. Leaving the lane with the car’s centre invalidates the lap. Timing restarts at the line. "}
+            Auto sizes the floor for the car and locks it until reset. Start the
+            test, then hold WASD or arrow keys. Space brakes. Releasing a key
+            returns to the slider setting. Cones are markers. The course uses a
+            simplified rear-drive model with limited tyre grip.
           </p>
         </div>
         <FitChecks lab={lab} />

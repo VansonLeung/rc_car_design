@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import * as T from "three";
-import { conePositions, paintCourse } from "./course";
+import { paintCourse, type Course } from "./course";
 import { definition, type Placement } from "./parts";
 import { positionPart } from "./placement";
 import { hardwareScale, rad, type LabProps } from "./vehicle";
@@ -82,15 +82,18 @@ function paintTexture(
 
 // Build the indoor circuit once. All views share the same grid, start line,
 // cone centres and course markings.
-function circuit(course: string) {
+function circuit(course: Course) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x293544);
-  scene.fog = new T.FogExp2(0x526177, 0.039);
+  scene.fog = new T.FogExp2(0x526177, 0.039 / course.scale);
   scene.add(new T.HemisphereLight(0xffffff, 0xa4bada, 1.8));
   const sun = new T.DirectionalLight(0xfff3dc, 2);
   sun.position.set(-3, -2, 6);
   scene.add(sun);
-  const cones = conePositions(course);
+  const track = new T.Group();
+  track.scale.setScalar(course.scale);
+  scene.add(track);
+  const { cones } = course;
   const floor = paintTexture(3072, 1920, (ctx) => {
     ctx.setTransform(192, 0, 0, 192, 1536, 960);
     paintCourse(ctx, course, true);
@@ -109,7 +112,7 @@ function circuit(course: string) {
       ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
     }
   });
-  scene.add(
+  track.add(
     new T.Mesh(
       new T.PlaneGeometry(16, 10),
       new T.MeshBasicMaterial({ map: floor }),
@@ -143,11 +146,11 @@ function circuit(course: string) {
   for (const [x, y] of cones) {
     const foot = new T.Mesh(base, dark);
     foot.position.set(x, -y, 0.0095);
-    scene.add(foot);
+    track.add(foot);
     for (const { geo, material, z } of layers) {
       const band = new T.Mesh(geo, material);
       band.position.set(x, -y, z);
-      scene.add(band);
+      track.add(band);
     }
   }
   const wall = paintTexture(1536, 768, (ctx) => {
@@ -198,28 +201,28 @@ function circuit(course: string) {
         "ZXY",
       );
       panel.position.set(end ? sign * 8 : 0, end ? 0 : sign * 5, 1.5);
-      scene.add(panel);
+      track.add(panel);
     }
   }
   const ceiling = new T.Mesh(new T.BoxGeometry(16, 10, 0.1), dark);
   ceiling.position.z = 3.05;
-  scene.add(ceiling);
+  track.add(ceiling);
   for (let i = -7; i <= 7; i += 2) {
     const beam = new T.Mesh(new T.BoxGeometry(0.12, 10, 0.15), dark);
     beam.position.set(i, 0, 2.89);
-    scene.add(beam);
+    track.add(beam);
     for (const side of [-1, 1]) {
       const strip = new T.Mesh(new T.BoxGeometry(0.12, 3.6, 0.035), lamp);
       strip.position.set(i, side * 2.3, 2.8);
-      scene.add(strip);
+      track.add(strip);
     }
   }
   return { scene, floor, wall };
 }
 
-function createView(renderer: T.WebGLRenderer, course: string, lab: LabProps) {
+function createView(renderer: T.WebGLRenderer, course: Course, lab: LabProps) {
   const { scene, floor, wall } = circuit(course);
-  const camera = new T.PerspectiveCamera(60, 1, 0.001, 40);
+  const camera = new T.PerspectiveCamera(60, 1, 0.001, 40 * course.scale);
   const unit = hardwareScale(lab.v);
   // Bake the window and paint colours into one draw call for the hood view.
   const body = skin(referenceLayout(lab.g, unit), referenceVehicle(lab.v));
@@ -277,7 +280,7 @@ function createView(renderer: T.WebGLRenderer, course: string, lab: LabProps) {
 }
 
 export default function Onboard(
-  props: View & { course: string; unavailable: () => void },
+  props: View & { course: Course; unavailable: () => void },
 ) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);

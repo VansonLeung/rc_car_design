@@ -48,6 +48,62 @@ try {
   const { servo, specs } = await server.ssrLoadModule("/src/vehicle.ts");
   const { schedule, harness } = await server.ssrLoadModule("/src/kiosk.ts");
   const { makeKit, supportSTL } = await server.ssrLoadModule("/src/mounts.ts");
+  const { step, start } = await server.ssrLoadModule("/src/TestingLab.tsx");
+  const {
+    courseFit,
+    makeCourse,
+    recommendCourse,
+    racingCourses,
+    practiceCourses,
+    updateLap,
+    trackWidths,
+  } = await server.ssrLoadModule("/src/course.ts");
+  for (const name of racingCourses) {
+    for (const width of [3.2, 16, 96]) {
+      const course = makeCourse(name, width);
+      const { path, scale } = course;
+      const state = start(course);
+      const { lap } = state;
+      let time = 0;
+      const visit = (x, y) =>
+        updateLap(lap, course, x * scale, y * scale, ++time);
+      const [lineX, lineY] = path.points[0];
+      const cross = () => {
+        visit(lineX - 0.1, lineY);
+        visit(lineX + 0.1, lineY);
+      };
+      const complete = () => {
+        for (const { sx, sy, dx, dy, distance } of path.segments) {
+          const n = Math.ceil(distance * 5);
+          for (let i = 0; i < n; i++) {
+            visit(sx + (dx * i) / n, sy + (dy * i) / n);
+            assert.ok(!lap.offTrack, name);
+          }
+        }
+        visit(lineX + 0.1, lineY);
+      };
+      updateLap(lap, course, state.x, state.y, ++time);
+      assert.ok(!lap.offTrack && !lap.started, name);
+      cross();
+      assert.ok(lap.started, name);
+      cross();
+      assert.equal(lap.laps, 0, name + " reversing");
+      const first = lap.started;
+      complete();
+      assert.equal(lap.laps, 1, name);
+      assert.equal(lap.best, time - first, name);
+      const best = lap.best;
+      visit(lineX, lineY + course.circuit.lane);
+      assert.ok(lap.offTrack && lap.invalid, name);
+      complete();
+      assert.equal(lap.laps, 1, name + " leaving the lane");
+      assert.ok(!lap.invalid, name);
+      time += 5;
+      complete();
+      assert.equal(lap.laps, 2, name);
+      assert.ok(lap.last > lap.best && lap.best === best, name);
+    }
+  }
   const profiles = [];
   for (const style of styles)
     for (const scale of scales(style))
@@ -75,6 +131,48 @@ try {
           travel: { FL: 0, FR: 0, RL: 0, RR: 0 },
           rows: browserSweep(profile.A),
         };
+        for (const layout of [...racingCourses, ...practiceCourses]) {
+          const fit = courseFit(model, layout);
+          assert.ok(
+            trackWidths.includes(fit.recommended) &&
+              fit.recommended >= fit.minWidth,
+            name + " " + layout,
+          );
+          const course = makeCourse(layout, fit.recommended);
+          const state = start(course);
+          assert.ok(
+            !step(state, model, new Set(["ArrowUp"])),
+            name + " " + layout,
+          );
+          assert.ok(!state.lap.offTrack, name + " " + layout);
+          state.x = 7.76 * course.scale;
+          assert.match(
+            step(state, model, new Set(["ArrowUp"])),
+            /boundary/,
+            name + " " + layout,
+          );
+        }
+        if (kiosk) {
+          assert.equal(recommendCourse(model), "Mall loop");
+          const lower = courseFit(
+            { ...model, v: { ...v, speedLimit: 1 } },
+            "Mall loop",
+          );
+          assert.ok(lower.speed <= 1 / 3.6);
+        }
+        if (style === "Formula 1" && !kiosk && scale === 10) {
+          const normal = courseFit(model, "Grand Prix");
+          const slower = courseFit(
+            { ...model, v: { ...v, reduction: v.reduction * 3 } },
+            "Grand Prix",
+          );
+          assert.ok(normal.recommended > slower.recommended);
+          const slick = courseFit(
+            { ...model, v: { ...v, grip: 0.4 } },
+            "Grand Prix",
+          );
+          assert.ok(slick.recommended > normal.recommended);
+        }
         const supports = makeKit(model);
         assert.equal(deckPose(v).rear, v.clearance);
         if (kiosk || (style === "Drift" && scale === 10)) {
@@ -218,9 +316,6 @@ try {
         assert.notEqual(v.motorCode, "Brushless");
         if (kiosk) {
           assert.equal(v.motorCode, scale === 10 ? "540" : "370");
-          const { step, start } = await server.ssrLoadModule(
-            "/src/TestingLab.tsx",
-          );
           const state = start();
           for (let i = 0; i < 180; i++)
             assert.ok(!step(state, model, new Set(["ArrowUp"])));
@@ -868,7 +963,7 @@ try {
   assert.ok(span(defaults));
   assert.equal(span({ ...defaults, gearPlane: 80 }), false);
   console.log(
-    "Checked 29 platforms, 14 brushed motors, all " +
+    "Checked 29 platforms, 8 courses, lap timing, 14 brushed motors, all " +
       builtIns.length +
       " default STL solids, suspension and spindle alignment, front wheel interference, gear placement and differential speeds.",
   );

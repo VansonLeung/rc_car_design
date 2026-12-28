@@ -165,6 +165,27 @@ In **Body designer**, adjust the envelope, cabin position, wheel arches, sill an
 
 The bench checks in **3D assembly**, **Body designer** and **Testing** cover sampled servo reach, front tyre/rail gaps, selected component footprints, gear centres, ground clearance, motor height and approximate body fit. They also sample suspension travel, estimate minimum lateral shaft span, and compare bearing, hex and screw interfaces. Full 3D collisions, imported meshes and tool access still need inspection.
 
+### Choose a track
+
+Open **Testing** to see a suggested circuit for your current car. Use the two menus above the map to change the course and floor size. Each layout works in the full map, **Follow car** and, on equipped vehicles, **Onboard camera**.
+
+| Circuit | What to practise | Example setup with Auto sizing |
+| --- | --- | --- |
+| Pocket sprint | Turning through a tight diagonal return | 1:64 Hiace on 3.2 × 2 m |
+| Mall loop | Smooth inputs through the infield | 1:16 kiosk drift on 4.8 × 3 m |
+| Drift S | Linking left and right turns | 1:10 drift on 12 × 7.5 m |
+| Grand Prix | Braking for the hairpin and changing direction | 1:10 Formula 1 on 24 × 15 m |
+| Touring circuit | Judging clearance with a long wheelbase | 1:10 KMB on 24 × 15 m |
+| Speed oval | Holding long turns at speed | Select for high-speed gearing tests |
+
+**Auto** uses body and wheel dimensions, reachable steering lock, grip, gearing and estimated full-throttle speed, including the kiosk forward limit. The floor size stays fixed during a run, including when paused. **Reset** applies any new sizing recommendation. For repeatable tests, choose a fixed floor from 3.2 × 2 m to 96 × 60 m. Changing the size or layout clears the run and telemetry.
+
+The tightest bend estimate uses the square root of grip × gravity × centreline radius, capped by the estimated top speed. Allow extra margin for braking, steering response and sideslip. These figures help compare simulated setups. Measure actual grip and turning clearance before laying out a physical course.
+
+Drive across the chequered line in the direction of the arrows to start timing. A clean lap updates the last and best times. Leaving the lane with the car’s centre invalidates the lap. Crossing backwards cancels timing. Drive forward across the line to start again. **Skidpad** and **Slalom** are untimed.
+
+### Drive and record a run
+
 In **Testing**, try 12% throttle and a small steering command on the skidpad. Select **Start test** and **Follow car**. Hold W/S for forward/reverse, A/D to steer or use the arrow keys and on-screen controls. Space brakes. Releasing a key restores the slider value. **Release controls** zeroes the sliders. **Reset** clears the run. Export telemetry before changing courses, leaving the tab or resetting.
 
 The white arrow marks heading. The mint vector marks travel direction. Sideslip uses lateral speed relative to the magnitude of longitudinal speed, with positive slip to the right. The CSV samples estimated motion at 20 Hz. Course X increases right and Y down in metres, with positive yaw clockwise. Positive steering input turns left. The cones are visual targets. An unreachable linkage, front tyre/rail contact, impossible shaft spacing or a track boundary stops a run.
