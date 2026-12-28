@@ -1,0 +1,5 @@
+{
+  "json.schemas": [
+    { "fileMatch": ["/profiles/*.json"], "url": "./docs/profile.schema.json" }
+  ]
+}

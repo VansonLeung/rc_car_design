@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "units": "mm",
+  "angles": "deg",
+  "A": {
+    "arm": 15,
+    "rod": 40,
+    "pivot": 60,
+    "rack": 20,
+    "rackY": -15,
+    "offset": 8,
+    "width": 20,
+    "diameter": 60,
+    "leftX": -38,
+    "rightX": 33,
+    "railWidth": 5,
+    "railMin": -50,
+    "railMax": 50,
+    "low": -6,
+    "high": 6
+  },
+  "B": {
+    "arm": 12,
+    "rod": 40,
+    "pivot": 60,
+    "rack": 20,
+    "rackY": -15,
+    "offset": 8,
+    "width": 20,
+    "diameter": 60,
+    "leftX": -38,
+    "rightX": 33,
+    "railWidth": 5,
+    "railMin": -50,
+    "railMax": 50,
+    "low": -6,
+    "high": 6
+  }
+}

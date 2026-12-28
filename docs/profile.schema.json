@@ -1,0 +1,534 @@
+{
+  "$defs": {
+    "ImportedPart": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "stl": {
+          "maxLength": 12000000,
+          "minLength": 100,
+          "pattern": "^[A-Za-z0-9+/]+=*$",
+          "title": "Stl",
+          "type": "string"
+        },
+        "x": {
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Z",
+          "type": "number"
+        },
+        "yaw": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Yaw",
+          "type": "number"
+        },
+        "roll": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Roll",
+          "type": "number"
+        },
+        "pitch": {
+          "default": 0,
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Pitch",
+          "type": "number"
+        },
+        "scale": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "stl",
+        "x",
+        "y",
+        "z",
+        "yaw",
+        "scale"
+      ],
+      "title": "ImportedPart",
+      "type": "object"
+    },
+    "Layout": {
+      "additionalProperties": false,
+      "properties": {
+        "arm": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Arm",
+          "type": "number"
+        },
+        "rod": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Rod",
+          "type": "number"
+        },
+        "pivot": {
+          "description": "Half the steering pivot spacing",
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Pivot",
+          "type": "number"
+        },
+        "rack": {
+          "description": "Half the spacing of the rack joints",
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Rack",
+          "type": "number"
+        },
+        "rackY": {
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Racky",
+          "type": "number"
+        },
+        "offset": {
+          "description": "Wheel centre offset outwards from the pivot",
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Offset",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Width",
+          "type": "number"
+        },
+        "diameter": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Diameter",
+          "type": "number"
+        },
+        "leftX": {
+          "description": "Left edge of the left frame rail",
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Leftx",
+          "type": "number"
+        },
+        "rightX": {
+          "description": "Left edge of the right frame rail",
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Rightx",
+          "type": "number"
+        },
+        "railWidth": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Railwidth",
+          "type": "number"
+        },
+        "railMin": {
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Railmin",
+          "type": "number"
+        },
+        "railMax": {
+          "maximum": 2000,
+          "minimum": -2000,
+          "title": "Railmax",
+          "type": "number"
+        },
+        "low": {
+          "exclusiveMaximum": 0,
+          "minimum": -100,
+          "title": "Low",
+          "type": "number"
+        },
+        "high": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "High",
+          "type": "number"
+        }
+      },
+      "required": [
+        "arm",
+        "rod",
+        "pivot",
+        "rack",
+        "rackY",
+        "offset",
+        "width",
+        "diameter",
+        "leftX",
+        "rightX",
+        "railWidth",
+        "railMin",
+        "railMax",
+        "low",
+        "high"
+      ],
+      "title": "Layout",
+      "type": "object"
+    },
+    "Vehicle": {
+      "additionalProperties": false,
+      "properties": {
+        "horn": {
+          "default": 21,
+          "maximum": 50,
+          "minimum": 4,
+          "title": "Horn radius",
+          "type": "number"
+        },
+        "link": {
+          "default": 30,
+          "maximum": 90,
+          "minimum": 5,
+          "title": "Drag link",
+          "type": "number"
+        },
+        "servoX": {
+          "default": -30,
+          "maximum": 100,
+          "minimum": -100,
+          "title": "Shaft X",
+          "type": "number"
+        },
+        "servoY": {
+          "default": -38,
+          "maximum": 40,
+          "minimum": -120,
+          "title": "Shaft Y",
+          "type": "number"
+        },
+        "trim": {
+          "default": 0,
+          "maximum": 45,
+          "minimum": -45,
+          "title": "Neutral trim",
+          "type": "number"
+        },
+        "lock": {
+          "default": 58,
+          "maximum": 90,
+          "minimum": 5,
+          "title": "Servo limit",
+          "type": "number"
+        },
+        "servoW": {
+          "default": 40,
+          "maximum": 70,
+          "minimum": 10,
+          "title": "Servo width",
+          "type": "number"
+        },
+        "servoD": {
+          "default": 20,
+          "maximum": 40,
+          "minimum": 6,
+          "title": "Servo depth",
+          "type": "number"
+        },
+        "servoH": {
+          "default": 25,
+          "maximum": 55,
+          "minimum": 8,
+          "title": "Servo height",
+          "type": "number"
+        },
+        "kv": {
+          "default": 3000,
+          "maximum": 12000,
+          "minimum": 100,
+          "title": "Motor Kv",
+          "type": "number"
+        },
+        "volts": {
+          "default": 7.4,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Pack voltage",
+          "type": "number"
+        },
+        "pinion": {
+          "default": 18,
+          "maximum": 50,
+          "minimum": 8,
+          "title": "Pinion teeth",
+          "type": "integer"
+        },
+        "spur": {
+          "default": 72,
+          "maximum": 120,
+          "minimum": 20,
+          "title": "Spur teeth",
+          "type": "integer"
+        },
+        "module": {
+          "default": 0.6,
+          "maximum": 1.5,
+          "minimum": 0.2,
+          "title": "Gear module",
+          "type": "number"
+        },
+        "reduction": {
+          "default": 2.6,
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Final reduction",
+          "type": "number"
+        },
+        "motorD": {
+          "default": 36,
+          "maximum": 65,
+          "minimum": 8,
+          "title": "Motor diameter",
+          "type": "number"
+        },
+        "motorL": {
+          "default": 50,
+          "maximum": 95,
+          "minimum": 10,
+          "title": "Can length",
+          "type": "number"
+        },
+        "motorZ": {
+          "default": 0,
+          "maximum": 25,
+          "minimum": -25,
+          "title": "Shaft height offset",
+          "type": "number"
+        },
+        "wheelbase": {
+          "default": 257,
+          "maximum": 450,
+          "minimum": 100,
+          "title": "Wheelbase",
+          "type": "number"
+        },
+        "track": {
+          "default": 166,
+          "maximum": 320,
+          "minimum": 60,
+          "title": "Rear track",
+          "type": "number"
+        },
+        "deck": {
+          "default": 94,
+          "maximum": 200,
+          "minimum": 40,
+          "title": "Deck width",
+          "type": "number"
+        },
+        "thickness": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Deck thickness",
+          "type": "number"
+        },
+        "clearance": {
+          "default": 7,
+          "maximum": 35,
+          "minimum": 2,
+          "title": "Ground clearance",
+          "type": "number"
+        },
+        "screw": {
+          "default": 3.2,
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Mount hole \u00d8",
+          "type": "number"
+        },
+        "packL": {
+          "default": 112,
+          "maximum": 190,
+          "minimum": 25,
+          "title": "Battery length",
+          "type": "number"
+        },
+        "packW": {
+          "default": 46,
+          "maximum": 90,
+          "minimum": 15,
+          "title": "Battery width",
+          "type": "number"
+        },
+        "packH": {
+          "default": 24,
+          "maximum": 60,
+          "minimum": 8,
+          "title": "Battery height",
+          "type": "number"
+        },
+        "packX": {
+          "default": -12,
+          "maximum": 80,
+          "minimum": -80,
+          "title": "Battery X",
+          "type": "number"
+        },
+        "packY": {
+          "default": -130,
+          "maximum": 0,
+          "minimum": -410,
+          "title": "Battery Y",
+          "type": "number"
+        },
+        "bodyW": {
+          "default": 198,
+          "maximum": 360,
+          "minimum": 70,
+          "title": "Body width",
+          "type": "number"
+        },
+        "roof": {
+          "default": 114,
+          "maximum": 190,
+          "minimum": 60,
+          "title": "Roof height",
+          "type": "number"
+        },
+        "cabin": {
+          "default": 44,
+          "maximum": 66,
+          "minimum": 25,
+          "title": "Cabin centre",
+          "type": "number"
+        },
+        "overhang": {
+          "default": 58,
+          "maximum": 110,
+          "minimum": 25,
+          "title": "Overhang",
+          "type": "number"
+        },
+        "arch": {
+          "default": 39,
+          "maximum": 80,
+          "minimum": 12,
+          "title": "Arch radius",
+          "type": "number"
+        },
+        "sill": {
+          "default": 12,
+          "maximum": 40,
+          "minimum": 2,
+          "title": "Sill height",
+          "type": "number"
+        },
+        "wall": {
+          "default": 1.6,
+          "maximum": 4,
+          "minimum": 0.6,
+          "title": "Shell thickness",
+          "type": "number"
+        },
+        "paint": {
+          "default": "#e75829",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Paint",
+          "type": "string"
+        },
+        "mass": {
+          "default": 1.5,
+          "maximum": 8,
+          "minimum": 0.1,
+          "title": "Running mass",
+          "type": "number"
+        },
+        "grip": {
+          "default": 0.8,
+          "maximum": 2,
+          "minimum": 0.1,
+          "title": "Tyre friction",
+          "type": "number"
+        },
+        "thrust": {
+          "default": 9,
+          "maximum": 80,
+          "minimum": 0.5,
+          "title": "Drive force",
+          "type": "number"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/ImportedPart"
+          },
+          "maxItems": 10,
+          "title": "Parts",
+          "type": "array"
+        }
+      },
+      "title": "Vehicle",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "units": {
+      "const": "mm",
+      "title": "Units",
+      "type": "string"
+    },
+    "angles": {
+      "const": "deg",
+      "title": "Angles",
+      "type": "string"
+    },
+    "A": {
+      "$ref": "#/$defs/Layout"
+    },
+    "B": {
+      "$ref": "#/$defs/Layout"
+    },
+    "vehicle": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Vehicle"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "version",
+    "units",
+    "angles",
+    "A",
+    "B"
+  ],
+  "title": "Profile",
+  "type": "object"
+}

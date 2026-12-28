@@ -1,0 +1,11 @@
+profile,setup,arm_mm,rack_mm,left_deg,right_deg,min_gap_mm,measured_rack_mm,measured_left_deg,measured_right_deg,measured_gap_mm,approach,notes
+example,A,15,-6,-23.4976,-23.6611,8.1284,,,,,,
+example,A,15,-3,-11.5325,-11.5414,14.0381,,,,,,
+example,A,15,0,0.0000,0.0000,20.0000,,,,,,
+example,A,15,3,11.5414,11.5325,14.0381,,,,,,
+example,A,15,6,23.6611,23.4976,8.1284,,,,,,
+example,B,12,-6,-28.6297,-31.5922,4.5803,,,,,,
+example,B,12,-3,-13.7873,-15.2009,12.2038,,,,,,
+example,B,12,0,0.5381,-0.5381,19.7183,,,,,,
+example,B,12,3,15.2009,13.7873,12.2038,,,,,,
+example,B,12,6,31.5922,28.6297,4.5803,,,,,,

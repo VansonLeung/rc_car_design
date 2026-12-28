@@ -1,0 +1,11 @@
+[project]
+name = "rc-workbench"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.32,<1", "shapely>=2.0,<3", "numpy>=1.26,<3"]
+
+[dependency-groups]
+dev = ["httpx>=0.27,<1", "pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
