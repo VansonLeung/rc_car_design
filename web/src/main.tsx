@@ -10,12 +10,20 @@ import {
 } from "react";
 import {
   ChevronRight,
+  ChevronsDown,
+  ChevronsUp,
+  Maximize,
+  Minimize,
+  PanelLeftClose,
+  PanelLeftOpen,
   Orbit,
   Gauge,
   Box,
   Car,
   Activity,
   Settings2,
+  Layers3,
+  Waypoints,
   ChevronDown,
   SlidersHorizontal,
   Download,
@@ -38,10 +46,16 @@ import "./styles.css";
 import "./labs.css";
 import { ServoLab, MotorLab } from "./PowerLabs";
 import { TestingLab } from "./TestingLab";
-import { defaults, download, type LabProps } from "./vehicle";
+import { hardwareScale, defaults, download, type LabProps } from "./vehicle";
 const DesignLab = lazy(() =>
   import("./DesignLabs").then((m) => ({ default: m.DesignLab })),
 );
+import { emptyWorkshop } from "./parts";
+import { level } from "./suspension";
+import "./workshop.css";
+import "./workbench.css";
+const PartsDesigner = lazy(() => import("./PartsDesigner"));
+const SuspensionLab = lazy(() => import("./SuspensionLab"));
 const labs = [
   ["Steering", Settings2],
   ["Servo", Orbit],
@@ -49,7 +63,10 @@ const labs = [
   ["3D assembly", Box],
   ["Body designer", Car],
   ["Testing", Activity],
+  ["Parts designer", Layers3],
+  ["Suspension", Waypoints],
 ] as const;
+import { PlatformButton, TemplatePicker } from "./PresetControls";
 import { Assembly } from "./Assembly";
 import type { LinkageKey } from "./LinkageHandles";
 import { useGeometry, type Transition } from "./useGeometry";
@@ -72,7 +89,12 @@ import {
   type Layout,
 } from "./model";
 
-type FileData = { profile: Profile; revision: string; name: string };
+type FileData = {
+  draft?: boolean;
+  profile: Profile;
+  revision: string;
+  name: string;
+};
 const sections: [string, Key[]][] = [
   ["Steering linkage", ["arm", "rod", "pivot", "rack", "rackY"]],
   ["Rack limits", ["low", "high"]],
@@ -192,6 +214,52 @@ function App() {
 
 function Workbench({ initial }: { initial: FileData }) {
   const [tab, openTab] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
+  const bench = useRef<HTMLDivElement>(null);
+  const labNav = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  useEffect(() => {
+    const nav = labNav.current!;
+    const reveal = () =>
+      nav.querySelector('[aria-pressed="true"]')?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    reveal();
+    return () => observer.disconnect();
+  }, [tab]);
+  function showPreview() {
+    setScrolled(false);
+    bench.current?.querySelector("main")?.scrollTo(0, 0);
+    bench.current?.querySelector(".workspace")?.scrollTo(0, 0);
+  }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      say("Fullscreen is unavailable in this browser window.");
+    }
+  }
+  const fullscreenLabel = fullscreen ? "Exit fullscreen" : "Enter fullscreen";
+  const panelLabel = focused ? "Show panels" : "Hide panels";
+  const jumpLabel = scrolled ? "Back to preview" : "Show details";
+  const settingsLabel = scrolled ? "Back to preview" : "Go to settings";
+  const [part, pick] = useState("horn"),
+    [wheelTravel, moveSuspension] = useState(level);
+  function navigate(index: number) {
+    if (index !== tab) setFocused(false);
+    openTab(index);
+    showPreview();
+  }
   const [command, setCommand] = useState(0),
     [throttle, setThrottle] = useState(0);
   const [file, setFile] = useState(initial),
@@ -216,10 +284,53 @@ function Workbench({ initial }: { initial: FileData }) {
   const g = p[id],
     other = id === "A" ? "B" : "A",
     dirty = useMemo(() => {
+      if (file.draft) return true;
       // STL strings can be several MiB. Compare them separately from dimensions.
       const { vehicle, ...layouts } = p,
         { vehicle: saved, ...original } = file.profile;
-      if (JSON.stringify(layouts) !== JSON.stringify(original)) return true;
+      if (
+        layouts.A !== original.A &&
+        JSON.stringify(layouts.A) !== JSON.stringify(original.A)
+      )
+        return true;
+      if (
+        layouts.B !== original.B &&
+        JSON.stringify(layouts.B) !== JSON.stringify(original.B)
+      )
+        return true;
+      if (layouts.workshop !== original.workshop) {
+        const equal = (a: unknown, b: unknown) =>
+          a === b || JSON.stringify(a) === JSON.stringify(b);
+        const current = layouts.workshop,
+          base = original.workshop;
+        if (
+          !current ||
+          !base ||
+          (current.suspension ?? true) !== (base.suspension ?? true) ||
+          !equal(current.placements, base.placements) ||
+          !equal(current.corners, base.corners)
+        )
+          return true;
+        if (
+          Object.keys(current.library).length !==
+          Object.keys(base.library).length
+        )
+          return true;
+        for (const [key, component] of Object.entries(current.library)) {
+          const before = base.library[key];
+          if (component === before) continue;
+          if (
+            !before ||
+            component.stl !== before.stl ||
+            component.textureImage !== before.textureImage ||
+            !equal(
+              { ...component, stl: undefined, textureImage: undefined },
+              { ...before, stl: undefined, textureImage: undefined },
+            )
+          )
+            return true;
+        }
+      }
       if (vehicle === saved) return false;
       if (!vehicle || !saved) return true;
       const { parts, ...values } = vehicle,
@@ -234,7 +345,7 @@ function Workbench({ initial }: { initial: FileData }) {
           return stl !== before || JSON.stringify(pose) !== JSON.stringify(was);
         })
       );
-    }, [p, file.profile]);
+    }, [p, file]);
   const ready = a.ready && b.ready;
   const pose = selected.display?.pose;
   const displayed = selected.display?.g ?? file.profile[id];
@@ -312,6 +423,24 @@ function Workbench({ initial }: { initial: FileData }) {
     dialog.current?.close();
     show("");
   }
+  function startPlatform(profile: Profile, name: string) {
+    if (
+      dirty &&
+      !window.confirm("Replace unsaved changes with a new template?")
+    )
+      return;
+    setFile({ name, profile, revision: "", draft: true });
+    edit(profile);
+    setCommand(0);
+    setThrottle(0);
+    select("A");
+    move(0);
+    moveSuspension(level);
+    pick("horn");
+    resetFields((n) => n + 1);
+    close();
+    navigate(profile.vehicle?.kiosk ? 3 : 4);
+  }
   async function read(value: string) {
     if (
       dirty &&
@@ -325,6 +454,8 @@ function Workbench({ initial }: { initial: FileData }) {
       setCommand(0);
       setThrottle(0);
       edit(data.profile);
+      pick("horn");
+      moveSuspension(level);
       move(0);
       resetFields((v) => v + 1);
       close();
@@ -368,9 +499,23 @@ function Workbench({ initial }: { initial: FileData }) {
     resetFields((v) => v + 1);
     select(i);
   }
+  // Older browser profiles predate the rear drive controls.
+  const vehicle = useMemo(
+    () => (p.vehicle ? { ...defaults, ...p.vehicle } : defaults),
+    [p.vehicle],
+  );
   const shared: LabProps = {
-    g: displayed,
-    v: p.vehicle ?? defaults,
+    newPlatform: () => open("Platform templates"),
+    part,
+    pick,
+    travel: wheelTravel,
+    moveSuspension,
+    navigate,
+    workshop: p.workshop ?? emptyWorkshop,
+    setWorkshop: (workshop) => edit((current) => ({ ...current, workshop })),
+    updateLayout: (key, n) => change(key, n),
+    g: tab === 6 || tab === 7 ? g : displayed,
+    v: vehicle,
     rows: rows[id],
     id,
     select,
@@ -381,7 +526,7 @@ function Workbench({ initial }: { initial: FileData }) {
     change: (patch) =>
       edit((current) => ({
         ...current,
-        vehicle: { ...(current.vehicle ?? defaults), ...patch },
+        vehicle: { ...defaults, ...current.vehicle, ...patch },
       })),
   };
   const messages = (
@@ -392,7 +537,19 @@ function Workbench({ initial }: { initial: FileData }) {
   ).filter(([, s]) => s);
   return (
     <>
-      <div className="app" style={{ "--accent": colour[id] } as CSSProperties}>
+      <div
+        ref={bench}
+        className="app"
+        data-focused={focused}
+        style={{ "--accent": colour[id] } as CSSProperties}
+        onScrollCapture={({ target }) => {
+          if (
+            target instanceof HTMLElement &&
+            target.matches("main, .workspace")
+          )
+            setScrolled(target.scrollTop > 24);
+        }}
+      >
         <header>
           <nav>
             <div className="brand">
@@ -407,57 +564,124 @@ function Workbench({ initial }: { initial: FileData }) {
                   d="M0 28 12 4h8L8 28zm12 0L24 4h15l-4 8h-7l-2 4h7l-6 12z"
                 />
               </svg>
-              RC Workbench
+              <span>RC Workbench</span>
             </div>
             <ChevronRight className="crumb" />
             <strong>
               {
-                ["Steering", "Servo", "Motor", "Chassis", "Body", "Testing"][
-                  tab
-                ]
+                [
+                  "Steering",
+                  "Servo",
+                  "Motor",
+                  "Chassis",
+                  "Body",
+                  "Testing",
+                  "Parts",
+                  "Suspension",
+                ][tab]
               }{" "}
               Lab
             </strong>
             <div className="spacer" />
-            <button
-              className="profile"
-              aria-label="Open profile"
-              onClick={() => open("Open profile")}
-            >
-              <FolderOpen />
-              <span>
-                {file.name}
-                {dirty ? " •" : ""}
-              </span>
-              <ChevronDown />
-            </button>
-            <button onClick={() => open("Save profile")} disabled={!ready}>
-              <Save />
-              Save
-            </button>
-            <button
-              className="primary"
-              onClick={() => open("Export")}
-              disabled={!ready}
-            >
-              <Download />
-              Export
-            </button>
-          </nav>
-          <div className="labNav" aria-label="Workbench labs">
-            {labs.map(([name, Icon], i) => (
+            <div className="actionsBar">
               <button
-                key={name}
-                aria-pressed={i === tab}
+                className="profile"
+                data-dirty={dirty}
+                title={file.name + (dirty ? " · Unsaved changes" : "")}
+                aria-label="Open profile"
+                onClick={() => open("Open profile")}
+              >
+                <FolderOpen />
+                <span>{file.name}</span>
+                <ChevronDown />
+              </button>
+              <button
+                aria-label="Save"
+                title="Save profile"
+                onClick={() => open("Save profile")}
+                disabled={!ready}
+              >
+                <Save />
+                <span>Save</span>
+              </button>
+              <button
+                className="primary"
+                title="Export"
+                aria-label="Export"
+                onClick={() => open("Export")}
+                disabled={!ready}
+              >
+                <Download />
+                <span>Export</span>
+              </button>
+              <span className="sep" />
+              <button
+                className="detailJump"
+                title={jumpLabel}
+                aria-label={jumpLabel}
                 onClick={() => {
-                  openTab(i);
-                  window.scrollTo(0, 0);
+                  if (scrolled) showPreview();
+                  else
+                    bench.current
+                      ?.querySelector(".workspace > :nth-child(2)")
+                      ?.scrollIntoView({ block: "start" });
                 }}
               >
-                <Icon />
-                {name}
+                {scrolled ? <ChevronsUp /> : <ChevronsDown />}
+                <span>{scrolled ? "Preview" : "Details"}</span>
               </button>
-            ))}
+              <button
+                className="panelToggle"
+                title={panelLabel}
+                aria-label={panelLabel}
+                onClick={() => {
+                  setFocused(!focused);
+                  showPreview();
+                }}
+              >
+                {focused ? <PanelLeftOpen /> : <PanelLeftClose />}
+              </button>
+              <button
+                className="panelJump"
+                title={settingsLabel}
+                aria-label={settingsLabel}
+                onClick={() =>
+                  scrolled
+                    ? showPreview()
+                    : bench.current
+                        ?.querySelector("main > aside")
+                        ?.scrollIntoView({ block: "start" })
+                }
+              >
+                {scrolled ? <ChevronsUp /> : <SlidersHorizontal />}
+              </button>
+              {document.fullscreenEnabled && (
+                <button
+                  title={fullscreenLabel}
+                  aria-label={fullscreenLabel}
+                  onClick={toggleFullscreen}
+                >
+                  {fullscreen ? <Minimize /> : <Maximize />}
+                </button>
+              )}
+            </div>
+          </nav>
+          <div ref={labNav} className="labNav" aria-label="Workbench labs">
+            {[6, 0, 7, 1, 2, 3, 4, 5].map((i) => {
+              const [name, Icon] = labs[i];
+              return (
+                <button
+                  key={name}
+                  aria-pressed={i === tab}
+                  onClick={() => {
+                    navigate(i);
+                  }}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              );
+            })}
           </div>
         </header>
         {tab === 0 ? (
@@ -498,6 +722,7 @@ function Workbench({ initial }: { initial: FileData }) {
                   </button>
                 ))}
               </div>
+              <PlatformButton lab={shared} />
               {messages.map(([i, s]) => (
                 <p className="warning" role="alert" key={i}>
                   {i} · {s}
@@ -559,6 +784,7 @@ function Workbench({ initial }: { initial: FileData }) {
             <section className="workspace">
               <div className="card viewer">
                 <Assembly
+                  unit={hardwareScale(vehicle)}
                   id={id}
                   g={displayed}
                   editor={{
@@ -686,7 +912,9 @@ function Workbench({ initial }: { initial: FileData }) {
               </div>
             </section>
           </main>
-        ) : !ready ? (
+        ) : !ready &&
+          ((tab !== 6 && !(tab === 7 && selected.onlyOffsetChanged)) ||
+            messages.length > 0) ? (
           <div className="labWait">
             {messages.length
               ? "Correct invalid dimensions in Steering to continue."
@@ -694,7 +922,18 @@ function Workbench({ initial }: { initial: FileData }) {
           </div>
         ) : (
           <Suspense fallback={<div className="labWait">Opening 3D view…</div>}>
-            {tab === 1 ? (
+            {tab === 6 ? (
+              <PartsDesigner
+                lab={{
+                  ...shared,
+                  part:
+                    shared.workshop.placements.find((i) => i.id === part)
+                      ?.part ?? part,
+                }}
+              />
+            ) : tab === 7 ? (
+              <SuspensionLab lab={shared} />
+            ) : tab === 1 ? (
               <ServoLab lab={shared} />
             ) : tab === 2 ? (
               <MotorLab lab={shared} />
@@ -723,6 +962,21 @@ function Workbench({ initial }: { initial: FileData }) {
             </button>
           </h2>
           <div className="dialogBody">
+            {modal === "Open profile" && (
+              <button
+                className="primary"
+                onClick={() => {
+                  fail("");
+                  show("Platform templates");
+                }}
+              >
+                <Plus />
+                Platform templates
+              </button>
+            )}
+            {modal === "Platform templates" && (
+              <TemplatePicker initial={vehicle} create={startPlatform} />
+            )}
             {modal === "Open profile" &&
               names.map((n) => (
                 <button key={n} disabled={busy} onClick={() => read(n)}>
@@ -770,11 +1024,7 @@ function Workbench({ initial }: { initial: FileData }) {
                   onClick={() => {
                     download(
                       file.name + ".json",
-                      JSON.stringify(
-                        { ...p, vehicle: p.vehicle ?? defaults },
-                        null,
-                        2,
-                      ),
+                      JSON.stringify({ ...p, vehicle }, null, 2),
                       "application/json",
                     );
                     close();

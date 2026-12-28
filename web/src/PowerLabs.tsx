@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { PowerPresets } from "./PresetControls";
+import { RearDrive } from "./RearDrive";
+import { lazy, useState } from "react";
 import { Gauge, Orbit, Activity } from "lucide-react";
 import { colour, fmt } from "./model";
 import { Controls, Command, Metrics, Slider } from "./LabControls";
-import { drive, servo, type LabProps } from "./vehicle";
+import { hardwareScale, drive, servo, type LabProps } from "./vehicle";
+
+const CarScene = lazy(() =>
+  import("./CarScene").then((m) => ({ default: m.CarScene })),
+);
 
 export function ServoLab({ lab }: { lab: LabProps }) {
   const { g, v, rows, command, id } = lab,
@@ -10,25 +16,26 @@ export function ServoLab({ lab }: { lab: LabProps }) {
   const sw = Array.from({ length: 101 }, (_, i) =>
     servo(v, g, 2 * i - 100, rows),
   );
+  const unit = hardwareScale(v);
   const poses = s.pose?.wheels ?? s.pose?.preview;
   const top = Math.max(
-    45,
+    45 * unit,
     g.diameter * 0.6,
-    g.rackY + 10,
-    v.servoY + Math.max(v.horn, v.servoD / 2) + 8,
+    g.rackY + 10 * unit,
+    v.servoY + Math.max(v.horn, v.servoD / 2) + 8 * unit,
   );
   const lower = Math.max(
-    70,
+    70 * unit,
     g.diameter * 0.6,
-    -g.rackY + 10,
-    -v.servoY + Math.max(v.horn, v.servoD / 2) + 8,
+    -g.rackY + 10 * unit,
+    -v.servoY + Math.max(v.horn, v.servoD / 2) + 8 * unit,
   );
   const radius = Math.max(
-    104,
+    104 * unit,
     (top + lower) / 1.22,
     g.pivot + Math.abs(g.offset) + Math.max(g.diameter, g.width) * 0.65,
-    Math.abs(v.servoX) + Math.max(v.servoW, v.horn + 6),
-    Math.abs(s.rack) + g.rack + 8,
+    Math.abs(v.servoX) + Math.max(v.servoW, v.horn + 6 * unit),
+    Math.abs(s.rack) + g.rack + 8 * unit,
   );
   const max = Math.max(
     ...sw.map((a) => Math.abs(a.rack)),
@@ -77,7 +84,7 @@ export function ServoLab({ lab }: { lab: LabProps }) {
               <path
                 d="M-300 0H300M0 -200V200"
                 stroke="#546575"
-                strokeWidth=".24"
+                strokeWidth={0.24 * unit}
                 strokeDasharray="2 2"
               />
               {poses?.map((w, i) => {
@@ -90,17 +97,17 @@ export function ServoLab({ lab }: { lab: LabProps }) {
                         height={g.diameter}
                         x={-g.width / 2}
                         y={-g.diameter / 2}
-                        rx="3"
+                        rx={3 * unit}
                         fill="#222d37"
                         stroke="#8495a6"
-                        strokeWidth=".5"
+                        strokeWidth={0.5 * unit}
                       />
                       {[-0.24, 0, 0.24].map((n) => (
                         <path
                           key={n}
                           d={`M${n * g.width} ${-g.diameter / 2}v${g.diameter}`}
                           stroke="#0d1014"
-                          strokeWidth=".85"
+                          strokeWidth={0.85 * unit}
                         />
                       ))}
                     </g>
@@ -109,24 +116,24 @@ export function ServoLab({ lab }: { lab: LabProps }) {
                       fill="none"
                       stroke={shade}
                       strokeLinejoin="round"
-                      strokeWidth="4"
+                      strokeWidth={4 * unit}
                     />
                     <path
                       d={`M${w.rodEnd ?? w.hole}L${s.rackPosition + (i ? 1 : -1) * g.rack} ${linkY}`}
                       stroke="#9caab6"
-                      strokeWidth="2.2"
+                      strokeWidth={2.2 * unit}
                     />
                     <circle
                       cx={x}
                       cy={0}
-                      r="2.8"
+                      r={2.8 * unit}
                       fill="#12181d"
                       stroke={shade}
                     />
                     <circle
                       cx={w.hole[0]}
                       cy={w.hole[1]}
-                      r="2"
+                      r={2 * unit}
                       fill="#34434f"
                     />
                   </g>
@@ -137,47 +144,47 @@ export function ServoLab({ lab }: { lab: LabProps }) {
                 y={v.servoY - v.servoD / 2}
                 width={v.servoW}
                 height={v.servoD}
-                rx="1.6"
+                rx={1.6 * unit}
                 fill="#233e55"
                 stroke="#6caedb"
-                strokeWidth=".5"
+                strokeWidth={0.5 * unit}
               />
               <path
                 d={`M${g.low} ${linkY}H${g.high}`}
                 stroke="#6adfb8"
-                strokeWidth="9"
+                strokeWidth={9 * unit}
                 opacity=".2"
               />
               <path
                 d={`M${s.rackPosition - g.rack} ${linkY}h${2 * g.rack}`}
                 stroke={s.error ? "#f78472" : shade}
-                strokeWidth="5"
+                strokeWidth={5 * unit}
                 strokeLinecap="round"
               />
               <polyline
                 points={sw.map((p) => p.x + "," + p.y).join(" ")}
                 stroke="#84cee6"
                 strokeDasharray="1.8 1"
-                strokeWidth=".6"
+                strokeWidth={0.6 * unit}
                 fill="none"
               />
               <path
                 d={`M${v.servoX} ${v.servoY}L${s.x} ${s.y}`}
                 stroke="#58b6fa"
                 strokeLinecap="round"
-                strokeWidth="5"
+                strokeWidth={5 * unit}
               />
               <path
                 d={`M${s.x} ${s.y}L${s.rack} ${s.tipY}`}
                 stroke={s.error ? "#f78472" : "#e2e6eb"}
                 strokeDasharray={s.error ? "2 1" : undefined}
-                strokeWidth="2.6"
+                strokeWidth={2.6 * unit}
               />
               {s.error && (
                 <path
                   d={`M${s.rack} ${s.tipY}L${s.rackPosition} ${linkY}`}
                   stroke="#ff5959"
-                  strokeWidth="1.7"
+                  strokeWidth={1.7 * unit}
                   strokeDasharray="1 1"
                 />
               )}
@@ -190,10 +197,10 @@ export function ServoLab({ lab }: { lab: LabProps }) {
                   key={i}
                   cx={x}
                   cy={y}
-                  r="2"
+                  r={2 * unit}
                   fill="#101820"
                   stroke="#b9d1dc"
-                  strokeWidth=".6"
+                  strokeWidth={0.6 * unit}
                 />
               ))}
             </g>
@@ -325,18 +332,25 @@ function Gear({
 }
 export function MotorLab({ lab }: { lab: LabProps }) {
   const { v, g, throttle, setThrottle } = lab;
-  const d = drive(v, g, throttle),
+  const d = drive(v, g, throttle, lab.workshop),
     r = (v.spur * v.module) / 2,
     pr = (v.pinion * v.module) / 2;
   const [spin, play] = useState(true);
-  const rate = spin ? throttle / 100 : 0;
+  const [mounted, mount] = useState(false);
+  const rate = spin && d.valid ? throttle / 100 : 0;
   const envelope = Math.max(v.motorD / 2, pr + v.module);
-  const left = Math.min(-r - v.module, d.separation - envelope),
-    right = Math.max(r + v.module, d.separation + envelope);
-  const top = Math.min(-r - v.module, -v.motorZ - envelope),
-    bottom = Math.max(r + v.module, -v.motorZ + envelope);
+  const left = Math.min(
+      -r - v.module,
+      ...d.motors.map((m) => m.across - envelope),
+    ),
+    right = Math.max(r + v.module, ...d.motors.map((m) => m.across + envelope));
+  const top = Math.min(
+      -r - v.module,
+      ...d.motors.map((m) => -m.rise - envelope),
+    ),
+    bottom = Math.max(r + v.module, ...d.motors.map((m) => -m.rise + envelope));
   const w = Math.max(
-    65,
+    65 * hardwareScale(v),
     right - left + 7,
     bottom - top + 9,
     v.motorL + 13,
@@ -352,116 +366,163 @@ export function MotorLab({ lab }: { lab: LabProps }) {
         groups={[
           [
             "Power & reduction",
-            ["kv", "volts", "pinion", "spur", "module", "reduction"],
+            v.motorCode === "Brushless"
+              ? ["kv", "volts", "pinion", "spur", "module", "reduction"]
+              : [
+                  "ratedV",
+                  "ratedRPM",
+                  "volts",
+                  "pinion",
+                  "spur",
+                  "module",
+                  "reduction",
+                ],
           ],
-          ["Motor envelope", ["motorD", "motorL", "motorZ"]],
+          ["Motor envelope", ["motorD", "motorL", "shaftD", "motorZ"]],
         ]}
-      />
+      >
+        <PowerPresets motor lab={lab} />
+        <RearDrive lab={lab} motorLab />
+      </Controls>
       <section className="workspace">
         <div className="card">
           <h2>
             <Gauge />
             Rear drive <span className="spacer" />
-            <button onClick={() => play(!spin)}>
-              {spin ? "Pause gears" : "Run gears"}
+            <button onClick={() => mount(!mounted)}>
+              {mounted ? "Gear diagram" : "Mounted drive"}
             </button>
+            {!mounted && (
+              <button onClick={() => play(!spin)}>
+                {spin ? "Pause gears" : "Run gears"}
+              </button>
+            )}
           </h2>
-          <svg
-            className="blueprint"
-            viewBox={`${-w * 1.16} ${-w * 0.63} ${2.32 * w} ${w * 1.26}`}
-          >
-            <g transform={`translate(${-w * 0.55} 0)`}>
-              <rect
-                x={-v.motorL / 2}
-                y={-v.motorD / 2}
-                width={v.motorL}
-                height={v.motorD}
-                fill="#22303e"
-                rx="2"
-                stroke="#879bad"
-                strokeWidth=".35"
+          {mounted ? (
+            <div className="sceneBox">
+              <CarScene
+                lab={lab}
+                body={false}
+                opacity={1}
+                hardware
+                selected={-1}
+                explode={0}
+                axleView="R"
+                wheelsOff
               />
-              {Array.from({ length: 10 }, (_, i) => (
+            </div>
+          ) : (
+            <svg
+              className="blueprint"
+              viewBox={`${-w * 1.16} ${-w * 0.63} ${2.32 * w} ${w * 1.26}`}
+            >
+              <g transform={`translate(${-w * 0.55} 0)`}>
                 <rect
-                  key={i}
-                  x={v.motorL * (-0.37 + i * 0.08)}
-                  width={v.motorL * 0.042}
-                  y={-v.motorD * 0.51}
-                  height={v.motorD * 1.02}
-                  fill="#4e6476"
-                  rx=".5"
+                  x={-v.motorL / 2}
+                  y={-v.motorD / 2}
+                  width={v.motorL}
+                  height={v.motorD}
+                  fill="#22303e"
+                  rx="2"
+                  stroke="#879bad"
+                  strokeWidth=".35"
                 />
-              ))}
-              <rect x={v.motorL / 2} width="8" y="-1" height="2" fill="#aaa" />
-              <rect
-                x={-v.motorL * 0.42}
-                width={v.motorL * 0.84}
-                height={w * 0.114}
-                y={-w * 0.057}
-                fill="#0f151c"
-              />
-              <text
-                fill="#fc985b"
-                y={w * 0.021}
-                fontSize={Math.min(w * 0.059, v.motorL * 0.13)}
-                textAnchor="middle"
-              >
-                {v.kv} Kv
-              </text>
-              <text
-                y={w * 0.52}
-                fill="#bdccda"
-                fontSize={w * 0.045}
-                textAnchor="middle"
-              >
-                Ø{v.motorD} × {v.motorL} mm
-              </text>
-            </g>
-            <g transform={`translate(${w * 0.51} 0)`}>
-              <circle
-                cx={x + d.separation}
-                cy={y - v.motorZ}
-                r={v.motorD / 2}
-                stroke="#607384"
-                strokeWidth=".3"
-                fill="#24303c"
-              />
-              <Gear
-                teeth={v.spur}
-                module={v.module}
-                x={x}
-                y={y}
-                tint="#81a0bc"
-                rate={(-rate * v.pinion) / v.spur}
-              />
-              <Gear
-                teeth={v.pinion}
-                module={v.module}
-                x={x + d.separation}
-                y={y - v.motorZ}
-                tint="#ff985c"
-                rate={rate}
-              />
-              <path
-                d={`M${x} ${y}l${d.separation} ${-v.motorZ}`}
-                stroke="#fff"
-                strokeWidth=".22"
-                strokeDasharray=".7 .7"
-              />
-              <text
-                y={w * 0.52}
-                fill="#bdccda"
-                fontSize={w * 0.045}
-                textAnchor="middle"
-              >
-                {v.pinion}T → {v.spur}T · m{v.module}
-              </text>
-            </g>
-          </svg>
+                {Array.from({ length: 10 }, (_, i) => (
+                  <rect
+                    key={i}
+                    x={v.motorL * (-0.37 + i * 0.08)}
+                    width={v.motorL * 0.042}
+                    y={-v.motorD * 0.51}
+                    height={v.motorD * 1.02}
+                    fill="#4e6476"
+                    rx=".5"
+                  />
+                ))}
+                <rect
+                  x={v.motorL / 2}
+                  width={Math.min(8, v.motorL * 0.35)}
+                  y={-v.shaftD / 2}
+                  height={v.shaftD}
+                  fill="#aaa"
+                />
+                <rect
+                  x={-v.motorL * 0.42}
+                  width={v.motorL * 0.84}
+                  height={w * 0.114}
+                  y={-w * 0.057}
+                  fill="#0f151c"
+                />
+                <text
+                  fill="#fc985b"
+                  y={w * 0.021}
+                  fontSize={Math.min(w * 0.059, v.motorL * 0.13)}
+                  textAnchor="middle"
+                >
+                  {v.motorCode === "Brushless" ? v.kv + " Kv" : v.motorCode}
+                </text>
+                <text
+                  y={w * 0.52}
+                  fill="#bdccda"
+                  fontSize={w * 0.045}
+                  textAnchor="middle"
+                >
+                  {v.motorCount === 2 ? "2 × " : ""}Ø{v.motorD} × {v.motorL} mm
+                </text>
+              </g>
+              <g transform={`translate(${w * 0.51} 0)`}>
+                {d.motors.map((m, i) => (
+                  <circle
+                    key={i}
+                    cx={x + m.across}
+                    cy={y - m.rise}
+                    r={v.motorD / 2}
+                    stroke="#607384"
+                    strokeWidth=".3"
+                    fill="#24303c"
+                  />
+                ))}{" "}
+                <Gear
+                  teeth={v.spur}
+                  module={v.module}
+                  x={x}
+                  y={y}
+                  tint="#81a0bc"
+                  rate={(-rate * v.pinion) / v.spur}
+                />
+                {d.motors.map((m, i) => (
+                  <g key={i}>
+                    {" "}
+                    <Gear
+                      teeth={v.pinion}
+                      module={v.module}
+                      x={x + m.across}
+                      y={y - m.rise}
+                      tint="#ff985c"
+                      rate={rate}
+                    />
+                    <path
+                      d={`M${x} ${y}l${m.across} ${-m.rise}`}
+                      stroke="#fff"
+                      strokeWidth=".22"
+                      strokeDasharray=".7 .7"
+                    />
+                  </g>
+                ))}{" "}
+                <text
+                  y={w * 0.52}
+                  fill="#bdccda"
+                  fontSize={w * 0.045}
+                  textAnchor="middle"
+                >
+                  {v.pinion}T → {v.spur}T · m{v.module}
+                </text>
+              </g>
+            </svg>
+          )}
           <div className="labBar">
             <Slider
               label="Throttle"
-              min={0}
+              min={-100}
               max={100}
               step={1}
               value={throttle}
@@ -474,7 +535,7 @@ export function MotorLab({ lab }: { lab: LabProps }) {
             items={[
               ["Motor", Math.round(d.rpm).toLocaleString(), "rpm"],
               ["Total ratio", d.ratio, "∶1"],
-              ["Centres", d.centres, "mm"],
+              ["Centres", d.spacing, "mm"],
               ["No-load speed", d.valid ? d.speed * 3.6 : undefined, "km/h"],
             ]}
           />
@@ -485,7 +546,7 @@ export function MotorLab({ lab }: { lab: LabProps }) {
             items={[
               ["Pinion pitch Ø", 2 * pr, "mm"],
               ["Spur pitch Ø", 2 * r, "mm"],
-              ["Forward offset", d.valid ? d.separation : undefined, "mm"],
+              ["In-plane offset", d.valid ? d.across : undefined, "mm"],
               [
                 "Wheel speed",
                 d.valid ? Math.round(d.rpm / d.ratio).toString() : undefined,
@@ -495,14 +556,14 @@ export function MotorLab({ lab }: { lab: LabProps }) {
           />
           {!d.valid && (
             <p className="errorBox">
-              The shaft height exceeds the available gear centre distance.
+              {d.issue}. Adjust the gear placement to restore drive.
             </p>
           )}
           <p>
-            Side view of the motor can and a slowed pitch diagram. The axle
-            drives through a separate final reduction. No-load speed assumes
-            linear throttle, nominal voltage and {g.diameter} mm tyres. Tooth
-            outlines are illustrative.
+            The gear diagram looks along the motor shaft and slows rotation for
+            visibility. The axle drives through a separate final reduction.
+            No-load speed assumes linear throttle, nominal voltage and{" "}
+            {g.diameter} mm tyres. Tooth outlines are illustrative.
           </p>
         </div>
       </section>

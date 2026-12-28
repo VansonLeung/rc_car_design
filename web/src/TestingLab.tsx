@@ -5,7 +5,7 @@ import { FitChecks } from "./FitChecks";
 import { clamp, drive, servo, rad, download, type LabProps } from "./vehicle";
 import { fmt } from "./model";
 
-const start = () => ({
+export const start = () => ({
   x: -4,
   y: 2.5,
   a: 0,
@@ -15,6 +15,9 @@ const start = () => ({
   seconds: 0,
   distance: 0,
   peak: 0,
+  starts: 0,
+  reversals: 0,
+  lastDirection: 0,
   turn: 0,
   power: 0,
 });
@@ -27,24 +30,32 @@ function sideslip(s: State) {
   return speed(s) < 0.03 ? 0 : Math.atan2(lateral, Math.abs(forward)) / rad;
 }
 const dt = 1 / 120;
-function step(s: State, lab: LabProps, keys: Set<string>) {
+export function step(s: State, lab: LabProps, keys: Set<string>, lost = false) {
   const { v, g, rows } = lab;
-  const turn = keys.has("ArrowLeft")
-    ? 100
-    : keys.has("ArrowRight")
-      ? -100
-      : lab.command;
-  const power = keys.has("ArrowDown")
-    ? -40
-    : keys.has("ArrowUp")
+  const turn = lost
+    ? 0
+    : keys.has("ArrowLeft")
       ? 100
-      : lab.throttle;
+      : keys.has("ArrowRight")
+        ? -100
+        : lab.command;
+  const power = lost
+    ? 0
+    : keys.has("ArrowDown")
+      ? -40
+      : keys.has("ArrowUp")
+        ? 100
+        : lab.throttle;
   s.turn += clamp(turn - s.turn, -420 * dt, 420 * dt);
+  if (power && !s.power) s.starts++;
+  if (power && s.lastDirection && Math.sign(power) !== s.lastDirection)
+    s.reversals++;
+  if (power) s.lastDirection = Math.sign(power);
   s.power = power;
   const steer = servo(v, g, s.turn, rows);
-  const gear = drive(v, g, Math.abs(power));
+  const gear = drive(v, g, power, lab.workshop);
   if (steer.error || !steer.pose?.wheels || !gear.valid)
-    return steer.error || "Check shaft offset";
+    return steer.error || gear.issue || "Check shaft offset";
   if (steer.pose.status !== "Clear")
     return "Front tyre touches a frame rail. Check the steering sweep.";
   const heading =
@@ -54,12 +65,19 @@ function step(s: State, lab: LabProps, keys: Set<string>) {
   const forward = s.vx * c + s.vy * q,
     lateral = -s.vx * q + s.vy * c;
   const friction = v.grip * 9.81;
-  const desired = gear.speed * Math.sign(power);
-  const accel = keys.has("Space")
-    ? -forward / dt
-    : power === 0
-      ? -forward * 0.85
-      : clamp((desired - forward) * 3, -v.thrust / v.mass, v.thrust / v.mass);
+  const desired = v.kiosk
+    ? clamp(gear.speed, -v.reverseLimit / 3.6, v.speedLimit / 3.6)
+    : gear.speed;
+  const maxAccel = v.kiosk
+    ? Math.min(v.accelLimit, v.thrust / v.mass)
+    : v.thrust / v.mass;
+  const accel = lost
+    ? clamp(-forward / dt, -v.lossBrake, v.lossBrake)
+    : keys.has("Space")
+      ? -forward / dt
+      : power === 0
+        ? -forward * 0.85
+        : clamp((desired - forward) * 3, -maxAccel, maxAccel);
   const thrust = clamp(accel, -friction, friction);
   // Reduce lateral authority as rear drive consumes the available traction.
   const sideGrip = Math.sqrt(Math.max(0, friction ** 2 - (thrust * 0.92) ** 2));
@@ -163,7 +181,7 @@ function draw(
   ctx.beginPath();
   trail.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
-  const length = (v.wheelbase + v.overhang * 2) / 1000,
+  const length = (v.wheelbase + v.overhang * 2 + v.rearExtra) / 1000,
     width = v.bodyW / 1000;
   ctx.save();
   ctx.translate(s.x, s.y);
@@ -179,7 +197,9 @@ function draw(
   const wheels = servo(v, g, s.turn, lab.rows).pose?.wheels;
   ctx.fillStyle = "#070c11";
   for (const side of [-1, 1])
-    for (const axle of [-1, 1]) {
+    for (const axle of v.tagGap
+      ? [-1 - (2 * v.tagGap) / v.wheelbase, -1, 1]
+      : [-1, 1]) {
       ctx.save();
       ctx.translate(
         (axle * v.wheelbase) / 2000,
@@ -197,7 +217,7 @@ function draw(
     }
   ctx.globalAlpha = 0.86;
   ctx.fillStyle = v.paint;
-  ctx.fillRect(-length / 2, -width / 2, length, width);
+  ctx.fillRect(-length / 2 - v.rearExtra / 2000, -width / 2, length, width);
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#293d50";
   ctx.fillRect(-length * 0.29, -width * 0.4, length * 0.51, width * 0.8);
@@ -229,6 +249,15 @@ export function TestingLab({ lab }: { lab: LabProps }) {
     pressed = useRef(new Set<string>()),
     trail = useRef<number[][]>([]),
     record = useRef<string[]>([]);
+  const [lost, setLost] = useState(false);
+  const lossAt = useRef(0);
+  const [inspection, setInspection] = useState<string[]>([]);
+  const checklist = [
+    "Wheel and drivetrain play",
+    "Shell supports and retainers",
+    "Power and sensor connectors",
+    "Battery and motor condition",
+  ];
   const [running, run] = useState(false),
     [course, track] = useState("Skidpad"),
     [follow, setFollow] = useState(false),
@@ -238,6 +267,8 @@ export function TestingLab({ lab }: { lab: LabProps }) {
   current.current = lab;
   function reset() {
     run(false);
+    setLost(false);
+    setInspection([]);
     warn("");
     state.current = start();
     report(start());
@@ -297,7 +328,12 @@ export function TestingLab({ lab }: { lab: LabProps }) {
       lag += Math.min(0.05, (now - last) / 1000);
       last = now;
       while (running && lag >= dt) {
-        const issue = step(s, current.current, pressed.current);
+        const issue = step(
+          s,
+          current.current,
+          pressed.current,
+          lost && current.current.v.kiosk,
+        );
         lag -= dt;
         if (issue) {
           warn(issue);
@@ -331,7 +367,7 @@ export function TestingLab({ lab }: { lab: LabProps }) {
     };
     frame(last);
     return () => cancelAnimationFrame(handle);
-  }, [running, course, lab.v, lab.g, lab.rows, follow]);
+  }, [running, course, lab.v, lab.g, lab.rows, follow, lost]);
   useEffect(() => {
     if (!running)
       draw(
@@ -358,8 +394,101 @@ export function TestingLab({ lab }: { lab: LabProps }) {
       <Controls
         lab={lab}
         title="Test conditions"
-        groups={[["Vehicle & surface", ["mass", "grip", "thrust"]]]}
+        groups={
+          lab.v.kiosk
+            ? [
+                [
+                  "Kiosk limits",
+                  ["speedLimit", "reverseLimit", "accelLimit", "lossBrake"],
+                ],
+                ["Vehicle & surface", ["mass", "grip", "thrust"]],
+              ]
+            : [["Vehicle & surface", ["mass", "grip", "thrust"]]]
+        }
       >
+        {lab.v.kiosk && (
+          <div className="presetControls">
+            <button
+              aria-pressed={lost}
+              onClick={() => {
+                if (!lost) lossAt.current = state.current.distance;
+                setLost(!lost);
+                pressed.current.clear();
+                lab.setThrottle(0);
+                lab.setCommand(0);
+              }}
+            >
+              {lost ? "Restore radio" : "Simulate radio loss"}
+            </button>
+            <small className={lost ? "warning" : ""}>
+              {lost
+                ? "Signal lost · neutral steering and braking"
+                : "Simulated limits only. Configure the real ESC and receiver separately."}
+            </small>
+            {lost && (
+              <small>
+                {speed(snapshot) < 0.01 ? "Stopped" : "Braking"} ·{" "}
+                {(snapshot.distance - lossAt.current).toFixed(2)} m since signal
+                loss
+              </small>
+            )}
+            <details className="inspection">
+              <summary>Service checks</summary>
+              <small>
+                {snapshot.starts} throttle starts · {snapshot.reversals}{" "}
+                direction changes · {snapshot.distance.toFixed(1)} m simulated
+              </small>
+              <small>
+                Check the physical car separately. Simulation does not estimate
+                wear or temperature.
+              </small>
+              {checklist.map((item) => (
+                <label key={item}>
+                  <input
+                    type="checkbox"
+                    checked={inspection.includes(item)}
+                    onChange={(e) =>
+                      setInspection(
+                        e.target.checked
+                          ? [...inspection, item]
+                          : inspection.filter((i) => i !== item),
+                      )
+                    }
+                  />
+                  {item}
+                </label>
+              ))}
+              <button
+                onClick={() =>
+                  download(
+                    "kiosk-inspection.json",
+                    JSON.stringify(
+                      {
+                        body: lab.v.bodyStyle,
+                        scale: lab.v.modelScale,
+                        motor: lab.v.motorCode,
+                        simulated: {
+                          distanceMetres: snapshot.distance,
+                          starts: snapshot.starts,
+                          reversals: snapshot.reversals,
+                        },
+                        manualChecks: checklist.map((item) => ({
+                          item,
+                          checked: inspection.includes(item),
+                        })),
+                      },
+                      null,
+                      2,
+                    ),
+                    "application/json",
+                  )
+                }
+              >
+                Download inspection
+              </button>
+            </details>
+          </div>
+        )}
         <div className="manual">
           <Slider
             label="Test steering"
@@ -372,7 +501,7 @@ export function TestingLab({ lab }: { lab: LabProps }) {
           />
           <Slider
             label="Test throttle"
-            min={0}
+            min={-100}
             max={100}
             step={1}
             unit="%"

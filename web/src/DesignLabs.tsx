@@ -1,3 +1,8 @@
+import { MountControls } from "./MountControls";
+import { ChassisHeight } from "./ChassisHeight";
+import { makeKit } from "./mounts";
+import { PlatformButton, PowerPresets } from "./PresetControls";
+import { RearDrive } from "./RearDrive";
 import { useMemo, useState } from "react";
 import {
   Box,
@@ -7,17 +12,123 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { Command, Controls, Metrics, Slider } from "./LabControls";
-import { checkFit, download, servo, type Part, type LabProps } from "./vehicle";
+import { schedule, type WiringView } from "./kiosk";
+import {
+  Command,
+  Controls,
+  Metrics,
+  Slider,
+  VehicleField,
+} from "./LabControls";
+import { bench } from "./bench";
+import {
+  deckCentre,
+  hardwareScale,
+  download,
+  drive,
+  servo,
+  type Part,
+  type LabProps,
+} from "./vehicle";
 import {
   loadPart,
-  exportPart,
+  exportFitStrip,
   printOptions,
   type Printable,
 } from "./fabrication";
 import { CarScene } from "./CarScene";
 
+import {
+  AssemblyTree,
+  initialInspection,
+  type Inspection,
+} from "./AssemblyTree";
+import { templates, definition } from "./parts";
+import { exportComponent } from "./componentGeometry";
 import { FitChecks } from "./FitChecks";
+function KioskControls({ lab }: { lab: LabProps }) {
+  const { v, change } = lab;
+  const routes = useMemo(() => schedule(lab), [v, lab.g, lab.workshop]);
+  return (
+    <section className="presetControls kioskPanel">
+      <strong>Mall kiosk · rigid chassis</strong>
+      <small>
+        {v.motorCode === "Brushless" ? "Brushless" : "Brushed"} ESC · receiver,
+        gyro, steering BEC and switched camera supply
+      </small>
+      <label>
+        Camera power
+        <select
+          value={v.cameraFeed}
+          onChange={(e) =>
+            change({ cameraFeed: e.target.value === "esc" ? "esc" : "battery" })
+          }
+        >
+          <option value="esc">ESC switched VBAT</option>
+          <option value="battery">Battery branch</option>
+        </select>
+      </label>
+      <small
+        role="status"
+        className={v.volts < 6 || v.volts > 12 ? "wireWarning" : ""}
+      >
+        OpenIPC · {v.volts} V nominal{" "}
+        {v.volts < 6 || v.volts > 12 ? "outside" : "within"} 6–12 V input range.
+        Verify voltage under load, connector pinouts and port ratings.
+      </small>
+      <details>
+        <summary>Wiring schedule · {routes.length} leads</summary>
+        {routes.map((r) => (
+          <div className="wireRow" key={r.to + r.signal}>
+            <span style={{ background: r.color }} />
+            <div>
+              {r.signal}
+              <small>
+                {r.from} → {r.to}
+              </small>
+            </div>
+            <span>{r.routeMm} mm</span>
+          </div>
+        ))}
+        <small>
+          Assembled route estimates exclude slack and connectors. The sensor
+          cable carries the camera connection from the transmitter.
+        </small>
+        <button
+          onClick={() =>
+            download(
+              "kiosk-wiring.json",
+              JSON.stringify(routes, null, 2),
+              "application/json",
+            )
+          }
+        >
+          Download wiring
+        </button>
+      </details>
+      <details>
+        <summary>ESC and camera dimensions</summary>
+        {(
+          [
+            "escW",
+            "escL",
+            "escH",
+            "escX",
+            "escY",
+            "vtxW",
+            "vtxL",
+            "vtxH",
+            "vtxX",
+            "vtxY",
+            "cameraSize",
+          ] as const
+        ).map((k) => (
+          <VehicleField key={k} field={k} lab={lab} />
+        ))}
+      </details>
+    </section>
+  );
+}
 function Parts({
   lab,
   index,
@@ -107,18 +218,7 @@ function Parts({
                   );
                 },
               )}
-              <button
-                onClick={() =>
-                  adjust({
-                    x: 0,
-                    y: -v.wheelbase / 2,
-                    z: v.clearance + v.thickness,
-                    roll: 0,
-                    pitch: 0,
-                    yaw: 0,
-                  })
-                }
-              >
+              <button onClick={() => adjust(deckCentre(v))}>
                 Centre on deck
               </button>
             </details>
@@ -130,47 +230,76 @@ function Parts({
 }
 
 export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
+  const [view, inspect] = useState({
+    ...initialInspection,
+    focus: lab.workshop.placements.some((i) => i.id === lab.part)
+      ? lab.part
+      : "",
+  });
+  function updateView(patch: Partial<Inspection>) {
+    inspect((prev) => ({ ...prev, ...patch }));
+    if (patch.focus === "shell") setShow(true);
+    if (patch.focus) showParts(true);
+  }
+  const [lift, setLift] = useState(0);
+  const [wiring, setWiring] = useState<WiringView>("all");
   const [show, setShow] = useState(body),
     [explode, separate] = useState(0),
-    [opacity, fade] = useState(100),
+    [shellOpacity, setShellOpacity] = useState(100),
     [selected, select] = useState(0),
     [hardware, showParts] = useState(true);
   const [which, choose] = useState<Printable>(body ? "Body shell" : "Deck");
   const [status, note] = useState("");
   const { v, g, change } = lab,
-    s = servo(v, g, lab.command, lab.rows);
+    s = servo(v, g, lab.command, lab.rows),
+    motor = drive(v, g, lab.throttle, lab.workshop);
+  const motorStatus = !motor.valid
+    ? "Drive blocked"
+    : lab.throttle === 0
+      ? "Stopped"
+      : (lab.throttle < 0 ? "Reverse" : "Forward") +
+        " · " +
+        Math.round(Math.abs(motor.rpm)).toLocaleString() +
+        " rpm";
+  const mounts = useMemo(() => makeKit(lab), [v, g, lab.workshop]);
   const issues = useMemo(
-    () => checkFit(v, g, lab.rows).filter((c) => !c.pass),
-    [v, g, lab.rows],
+    () => bench(lab).filter((c) => !c.pass),
+    [v, g, lab.rows, lab.workshop],
   );
   const bodyValid =
     v.arch + 2 * v.wall < v.overhang &&
     v.arch * 2 < v.wheelbase &&
     v.sill < g.diameter / 2 &&
-    v.roof > g.diameter / 2 + v.arch + 11;
+    (v.bodyStyle === "Formula 1"
+      ? v.roof > v.sill + 10 * hardwareScale(v)
+      : v.roof > g.diameter / 2 + v.arch + 11 * hardwareScale(v)) &&
+    (!v.tagGap ||
+      (v.tagGap > 2 * v.arch &&
+        v.tagGap + v.arch + 2 * v.wall < v.overhang + v.rearExtra));
   return (
     <main>
       <Controls
         lab={lab}
         title={body ? "Body designer" : "Chassis assembly"}
+        resetFields={
+          body ? [] : ["clearance", "rearClearance", "frontSlot", "rearSlot"]
+        }
         groups={
           body
             ? [
                 ["Body envelope", ["bodyW", "roof", "cabin", "overhang"]],
                 ["Wheel arches & print", ["arch", "sill", "wall"]],
-                ["Platform", ["wheelbase", "track"]],
+                [
+                  "Platform",
+                  v.bodyStyle === "KMB"
+                    ? ["wheelbase", "track", "tagGap", "rearExtra"]
+                    : ["wheelbase", "track"],
+                ],
               ]
             : [
                 [
                   "Platform",
-                  [
-                    "wheelbase",
-                    "track",
-                    "deck",
-                    "thickness",
-                    "clearance",
-                    "screw",
-                  ],
+                  ["wheelbase", "track", "deck", "thickness", "screw"],
                 ],
                 [
                   "Battery layout",
@@ -179,6 +308,18 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
               ]
         }
       >
+        <PlatformButton lab={lab} />
+        <ChassisHeight lab={lab} expanded={!body} />
+        <MountControls
+          lab={lab}
+          kit={mounts}
+          lift={show ? lift : 0}
+          setLift={(n) => {
+            setShow(true);
+            showParts(true);
+            setLift(n);
+          }}
+        />
         {body ? (
           <div className="swatches">
             {[
@@ -205,7 +346,13 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
             />
           </div>
         ) : (
-          <Parts lab={lab} index={selected} select={select} />
+          <>
+            {v.kiosk && <KioskControls lab={lab} />}
+            <PowerPresets lab={lab} />
+            <AssemblyTree lab={lab} view={view} change={updateView} />
+            <RearDrive lab={lab} />
+            <Parts lab={lab} index={selected} select={select} />
+          </>
         )}
       </Controls>
       <section className="workspace">
@@ -219,68 +366,158 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
           <div className="sceneBox">
             <CarScene
               lab={lab}
+              focus={view.focus}
+              solo={view.solo}
+              hide={view.hidden}
+              ghost={view.ghost}
+              pick={
+                body
+                  ? undefined
+                  : (k) => {
+                      if (k.startsWith("import-")) {
+                        select(Number(k.slice(7)));
+                        updateView(initialInspection);
+                      } else updateView({ focus: k });
+                    }
+              }
               body={show}
-              opacity={opacity / 100}
+              opacity={shellOpacity / 100}
               selected={selected}
               explode={explode}
+              wiring={wiring}
+              mounts={mounts}
+              lift={lift}
               hardware={hardware}
+              animateDrive
             />
           </div>
-          <div className="labBar layers">
-            <button aria-pressed={show} onClick={() => setShow(!show)}>
-              Shell
-            </button>
-            <button
-              aria-pressed={hardware}
-              onClick={() => showParts(!hardware)}
-            >
-              Hardware
-            </button>
-            <Slider
-              label={body ? "Opacity" : "Explode"}
-              min={body ? 5 : 0}
-              max={body ? 100 : 85}
-              step={1}
-              unit={body ? "%" : "mm"}
-              value={body ? opacity : explode}
-              onChange={
+          <div className="viewControls">
+            <div className="labBar layers">
+              <button aria-pressed={show} onClick={() => setShow(!show)}>
+                Shell
+              </button>
+              <button
+                aria-pressed={hardware}
+                onClick={() => showParts(!hardware)}
+              >
+                Hardware
+              </button>
+              {v.kiosk && (
+                <select
+                  className="wireView"
+                  aria-label="Wiring view"
+                  value={wiring}
+                  onChange={(e) => {
+                    setWiring(e.target.value as WiringView);
+                    showParts(true);
+                  }}
+                >
+                  <option value="all">All wiring</option>
+                  <option value="drive">Drive wiring</option>
+                  <option value="video">Camera wiring</option>
+                  <option value="off">Hide wiring</option>
+                </select>
+              )}
+              <Slider
+                label="Shell opacity"
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                value={shellOpacity}
+                onChange={(n) => {
+                  setShellOpacity(n);
+                  setShow(true);
+                }}
+              />
+              {!body && (
+                <Slider
+                  label="Explode"
+                  min={0}
+                  max={85}
+                  step={1}
+                  unit="mm"
+                  value={explode}
+                  onChange={separate}
+                />
+              )}
+            </div>
+            {!body && (
+              <div className="sceneAction">
+                <small>
+                  {view.focus
+                    ? "Selected · " +
+                      (lab.workshop.library[
+                        lab.workshop.placements.find((p) => p.id === view.focus)
+                          ?.part ?? view.focus
+                      ]?.name ??
+                        templates[view.focus]?.name ??
+                        "Component")
+                    : "Select a component in the view or assembly tree"}
+                </small>
+                {view.focus && (
+                  <>
+                    <button onClick={() => updateView(initialInspection)}>
+                      Clear
+                    </button>
+                    <button
+                      onClick={() => {
+                        lab.pick(view.focus);
+                        lab.navigate(6);
+                      }}
+                    >
+                      Edit part
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            <Command lab={lab} />
+            <div className="labBar layers">
+              <Slider
+                label="Motor input"
+                min={-100}
+                max={100}
+                step={1}
+                unit="%"
+                value={lab.throttle}
+                onChange={lab.setThrottle}
+              />
+              <button onClick={() => lab.setThrottle(0)}>Stop motor</button>
+              <output aria-label="Motor direction">{motorStatus}</output>
+            </div>
+            <Metrics
+              items={
                 body
-                  ? (n) => {
-                      fade(n);
-                      setShow(true);
-                    }
-                  : separate
+                  ? [
+                      [
+                        "Length",
+                        v.wheelbase + 2 * v.overhang + v.rearExtra,
+                        "mm",
+                      ],
+                      ["Width", v.bodyW, "mm"],
+                      ["Wall", v.wall, "mm"],
+                    ]
+                  : [
+                      ["Wheelbase", v.wheelbase, "mm"],
+                      ["Track", v.track, "mm"],
+                      ["Rack", s.error ? undefined : s.rack, "mm"],
+                    ]
               }
             />
+            {s.error && (
+              <div className="errorBox">
+                <TriangleAlert />
+                {s.error} · Assembly preview only
+              </div>
+            )}
+            {(body || which === "Body shell") && !bodyValid && (
+              <div className="errorBox">
+                Leave the wheel arches inside the bumpers and below the roof.
+                Keep the sill below axle height.
+              </div>
+            )}
           </div>
-          <Command lab={lab} />
-          <Metrics
-            items={
-              body
-                ? [
-                    ["Length", v.wheelbase + 2 * v.overhang, "mm"],
-                    ["Width", v.bodyW, "mm"],
-                    ["Wall", v.wall, "mm"],
-                  ]
-                : [
-                    ["Wheelbase", v.wheelbase, "mm"],
-                    ["Track", v.track, "mm"],
-                    ["Rack", s.error ? undefined : s.rack, "mm"],
-                  ]
-            }
-          />
-          {s.error && (
-            <div className="errorBox">
-              <TriangleAlert />
-              {s.error} · Assembly preview only
-            </div>
-          )}
-          {(body || which === "Body shell") && !bodyValid && (
-            <div className="errorBox">
-              Leave the wheel arches inside the bumpers and below the roof. Keep
-              the sill below axle height.
-            </div>
-          )}
         </div>
         <div className="card labBelow">
           <h2>
@@ -304,7 +541,17 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
               disabled={which === "Body shell" && !bodyValid}
               onClick={() => {
                 try {
-                  exportPart(which, v, g);
+                  if (which === "Fit strip") exportFitStrip(v);
+                  else {
+                    const key = {
+                      "Servo horn": "horn",
+                      "Tie rod": "tie",
+                      Deck: "deck",
+                      "Drag link": "link",
+                      "Body shell": "shell",
+                    }[which];
+                    exportComponent(definition(lab, key));
+                  }
                   note(which + " exported in mm.");
                 } catch (e) {
                   note((e as Error).message);
@@ -322,8 +569,9 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
                       setup: lab.id,
                       units: "mm",
                       layout: g,
+                      workshop: lab.workshop,
                       vehicle: v,
-                      checks: checkFit(v, g, lab.rows),
+                      checks: bench(lab),
                     },
                     null,
                     2,

@@ -1,0 +1,152 @@
+dialog:has(.templatePicker) {
+  width: min(585px, 95vw);
+}
+.templatePicker,
+.templateSpec,
+.presetControls,
+.presetControls label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.templatePicker {
+  gap: 16px;
+}
+.families,
+.scaleChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.families button {
+  flex: 1 0 86px;
+  flex-direction: column;
+  padding: 10px 6px;
+  font-size: 12px;
+  justify-content: flex-start;
+}
+.families svg {
+  height: 34px;
+  width: 78px;
+}
+.scaleChoices button {
+  flex: 1;
+  padding-inline: 8px;
+}
+.templatePicker [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: #302522;
+}
+.templateSpec {
+  padding: 15px;
+  background: #10151b;
+  border-radius: 8px;
+  color: #bdcbd9;
+  font-size: 13px;
+}
+.templateSpec b {
+  color: white;
+}
+.templatePicker small,
+.presetControls small {
+  line-height: 1.5;
+}
+.presetControls {
+  padding: 0 16px 12px;
+}
+.presetControls label {
+  font-size: 12px;
+  color: #c0cbd8;
+  gap: 5px;
+}
+.presetControls select {
+  width: 100%;
+  min-width: 0;
+}
+.presetControls summary {
+  padding: 11px 0;
+}
+.presetControls details > * + * {
+  margin-bottom: 8px;
+}
+.platformButton {
+  width: calc(100% - 32px);
+  margin: 0 16px 12px;
+  padding: 0 9px;
+  font-size: 12px;
+  color: #a9dff6;
+}
+.kioskPanel {
+  background: #111a22;
+  margin: 0 12px 14px;
+  border: 1px solid #2b495d;
+  border-radius: 9px;
+  padding: 13px;
+  font-size: 13px;
+  gap: 7px;
+}
+.kioskPanel > strong {
+  color: #a9dff6;
+}
+.kioskPanel small {
+  color: #b2c0cf;
+  display: block;
+}
+.kioskPanel .wireWarning {
+  color: #ffa57b;
+}
+.wireRow {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: 8px;
+  font-size: 12px;
+  align-items: baseline;
+}
+.wireRow span:first-child {
+  height: 9px;
+  border: 1px solid #ffffff55;
+  border-radius: 3px;
+}
+.wireRow span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: #c3d8e5;
+}
+.wireView {
+  width: auto;
+  font-size: 12px;
+  min-height: 30px;
+  padding: 4px;
+}
+.mountPanel {
+  margin: 0 0 12px;
+}
+.mountPanel .presetControls {
+  font-size: 13px;
+}
+.mountPanel .presetControls details {
+  min-width: 0;
+}
+.mountPanel .presetControls summary {
+  color: #b7ddee;
+}
+.mountPanel .warning {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.mountPanel .presetControls small {
+  display: block;
+  line-height: 1.5;
+}
+.mountPanel .labField {
+  margin: 8px 0;
+}
+.presetControls .inspection label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inspection input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}

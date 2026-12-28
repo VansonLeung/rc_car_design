@@ -140,9 +140,51 @@ def test_shared_vehicle(tmp_path, monkeypatch):
     assert loaded["vehicle"]["spur"] == 80
     assert loaded["vehicle"]["parts"] == []
     assert loaded["vehicle"]["pinion"] == 18
+    assert loaded["vehicle"]["mount"] == "right"
+    assert loaded["vehicle"]["differential"] == "spool"
+    assert loaded["vehicle"].get("rearClearance") is None
+    setup = dict(mount="bevel", motorTilt=90, gearClock=-40, differential="open",
+                 clearance=5.5, rearClearance=7.25, frontSlot=2.1, rearSlot=3.4)
+    assert client.put(path+"2", json=data | {"vehicle": setup}).status_code == 200
+    saved = client.get(path+"2").json()["profile"]["vehicle"]
+    assert setup.items() <= saved.items()
     assert loaded["A"] == data["A"] and loaded["B"] == data["B"]
-    for invalid in ({"wheelbase": 0}, {"pinion": 10.5}, {"mass": -1},
+    for invalid in ({"rearClearance": 0}, {"frontSlot": 0}, {"rearSlot": 15},
+                    {"wheelbase": 0}, {"pinion": 10.5}, {"mass": -1},
+                    {"mount": "bad"}, {"motorCount": 3}, {"motorTilt": 181}, {"differential": "bad"},
                     {"parts": [{}]}, {"wall": 0}, {"paint": "invalid"}):
         res = client.put(path, json=data | {"vehicle": invalid})
         assert res.status_code == 422
     assert client.get(path).json()["profile"] == loaded
+
+
+def test_workshop_references():
+    from lab.model import Workshop
+
+    root = dict(id="a", part="horn", x=0, y=0, z=2, roll=0, pitch=0, yaw=0)
+    child = root | dict(id="b", part="bearing", parent="a", displacement=25)
+    w = Workshop(placements=[root, child], corners={"FL": {"lower": 42}})
+    assert w.suspension is True
+    assert Workshop(suspension=False).suspension is False
+    with pytest.raises(ValidationError):
+        Workshop(suspension="false")
+    assert w.placements[1].displacement == 25
+    assert w.corners["FL"].lower == 42
+    for invalid in ([child, root], [root, root], [root | {"part": "missing"}]):
+        with pytest.raises(ValidationError):
+            Workshop(placements=invalid)
+    with pytest.raises(ValidationError):
+        Workshop(corners={"FL": {"lower": 0}})
+
+
+def test_kiosk_profile():
+    data = example.model_dump() | {
+        "vehicle": {"bodyStyle": "Formula 1", "kiosk": True, "cameraFeed": "battery"},
+        "workshop": {"suspension": False},
+    }
+    saved = Profile.model_validate(data)
+    assert Profile.model_validate_json(saved.model_dump_json()) == saved
+    with pytest.raises(ValidationError, match="fixed hubs"):
+        Profile.model_validate(data | {"workshop": {"suspension": True}})
+    with pytest.raises(ValidationError, match="1:10"):
+        Profile.model_validate(data | {"vehicle": {"kiosk": True, "modelScale": 24}})

@@ -21,6 +21,7 @@ export type Id = "A" | "B";
 export const ids: Id[] = ["A", "B"];
 export const colour = { A: "#ff8749", B: "#55baff" };
 export type Profile = {
+  workshop?: import("./parts").Workshop;
   vehicle?: import("./vehicle").Vehicle;
   version: 1;
   units: "mm";

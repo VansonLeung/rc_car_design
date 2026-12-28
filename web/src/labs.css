@@ -2,9 +2,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 1640px;
-  margin: auto;
-  padding: 0 clamp(16px, 2.3vw, 40px);
+  padding-inline: var(--gutter);
+  min-width: 0;
+  scroll-padding-inline: var(--gutter);
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -13,8 +13,8 @@
   border: none;
   white-space: nowrap;
   color: #a9b6c4;
-  padding: 0 16px 10px;
-  min-height: 42px;
+  padding: 0 12px 4px;
+  min-height: 38px;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   font-weight: 550;
@@ -83,7 +83,6 @@
 .blueprint {
   width: 100%;
   display: block;
-  max-height: clamp(360px, 34vw, 580px);
   background-color: #10151b;
   background-image:
     linear-gradient(#1d273166 1px, transparent 1px),
@@ -111,7 +110,6 @@
 }
 .scene {
   width: 100%;
-  height: clamp(420px, 40vw, 650px);
   cursor: grab;
 }
 .scene canvas,
@@ -159,10 +157,11 @@
   height: 15px;
 }
 .layers {
+  flex-wrap: wrap;
   gap: 10px;
 }
 .layers .labField {
-  margin-left: 10px;
+  min-width: min(190px, 100%);
 }
 .parts {
   display: grid;
@@ -292,27 +291,22 @@ select {
   color: var(--accent);
   background: #333941;
 }
-@media (max-width: 900px) {
+@media (max-width: 1110px) {
   .labNav {
-    padding: 0 12px;
     gap: 0;
   }
   .labNav button {
-    padding: 0 10px 6px;
+    padding-inline: 9px;
     font-size: 12px;
   }
+}
+@media (max-width: 900px) {
   .labBar {
     gap: 8px;
     padding: 10px 12px;
   }
   .labBar .labField {
     min-width: 145px;
-  }
-  .layers {
-    flex-wrap: wrap;
-  }
-  .layers .labField {
-    margin-left: 0;
   }
   .pad {
     padding-inline: 10px;
@@ -323,14 +317,6 @@ select {
   }
 }
 @media (max-width: 760px) {
-  .workspace:has(.labBelow) {
-    display: block;
-    order: -1;
-    width: 100%;
-  }
-  .scene {
-    height: 370px;
-  }
   .sceneHint {
     font-size: 10px;
   }
@@ -347,16 +333,72 @@ select {
   .blueprint {
     max-height: 320px;
   }
-  .labNav {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
   .labNav button {
     min-height: 34px;
     font-size: 11px;
-    padding-inline: 8px;
+    padding-inline: 6px;
   }
   .labNav button svg {
     width: 13px;
   }
+}
+
+.chassisHeight summary span {
+  margin-inline: auto 10px;
+  color: #7ed5ce;
+  font: 12px var(--mono);
+}
+.chassisHeight .params > svg {
+  width: 100%;
+  max-height: 96px;
+  background: #10151b;
+  border-radius: 7px;
+  color: var(--accent);
+  font: 12px var(--mono);
+}
+.heightSteps,
+.heightReadings {
+  display: grid;
+  gap: 5px;
+}
+.heightSteps {
+  grid-template-columns: repeat(3, 1fr);
+}
+.heightSteps button {
+  padding: 0 3px;
+  font-size: 12px;
+}
+.chassisHeight .params > small {
+  line-height: 1.5;
+}
+.heightReadings {
+  grid-template-columns: 1fr auto;
+  color: #bac4d1;
+  font-size: 12px;
+}
+.heightReadings b {
+  text-align: right;
+  font: 12px var(--mono);
+}
+.heightLink,
+.bracketSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.heightLink input {
+  accent-color: var(--accent);
+}
+.bracketSelect select {
+  min-width: 0;
+}
+.bracketSelect select:last-child {
+  flex: 1;
+}
+.rigidBrackets summary {
+  color: #a9dff6;
+}
+.chassisHeight[open] .rigidBrackets:not([open]) summary svg {
+  transform: rotate(-90deg);
 }

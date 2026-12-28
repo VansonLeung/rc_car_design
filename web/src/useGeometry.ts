@@ -80,5 +80,12 @@ export function useGeometry(
   }, [g, ready, error, complete]);
 
   const display = sampled ? { g, pose: sampled } : frame;
-  return { ready, data, error, display, bounded };
+  // Hub offset changes wheel centres and rail clearance, but leaves the
+  // steering angles and linkage poses used by the suspension view intact.
+  const onlyOffsetChanged =
+    complete &&
+    (Object.keys(g) as Key[]).every(
+      (k) => k === "offset" || complete.g[k] === g[k],
+    );
+  return { ready, data, error, display, bounded, onlyOffsetChanged };
 }

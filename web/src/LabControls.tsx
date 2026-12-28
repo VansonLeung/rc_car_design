@@ -1,12 +1,28 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { colour, ids, fmt } from "./model";
-import { clamp, defaults, specs, type LabProps, type Param } from "./vehicle";
+import { platform } from "./presets";
+import { clamp, specs, type LabProps, type Param } from "./vehicle";
 
 const units: Partial<Record<Param, string>> = {
+  frontStation: "%",
+  rearStation: "%",
+  padTilt: "°",
+  speedLimit: "km/h",
+  reverseLimit: "km/h",
+  accelLimit: "m/s²",
+  lossBrake: "m/s²",
+  motorSpread: "°",
+  motorTilt: "°",
+  gearClock: "°",
   lock: "°",
   trim: "°",
   volts: "V",
+  ratedV: "V",
+  ratedRPM: "rpm",
+  series: "S",
+  capacity: "mAh",
+  discharge: "C",
   kv: "rpm/V",
   pinion: "T",
   spur: "T",
@@ -83,18 +99,53 @@ export function Slider({
     </div>
   );
 }
+export function VehicleField({
+  lab,
+  field: k,
+}: {
+  lab: LabProps;
+  field: Param;
+}) {
+  const { v, change } = lab;
+  const spec = specs[k];
+  return (
+    <Slider
+      label={spec.title}
+      min={spec.minimum}
+      max={spec.maximum}
+      step={
+        k === "shaftD" || k === "module"
+          ? 0.001
+          : k === "grip" ||
+              k === "mass" ||
+              k === "thrust" ||
+              k === "reduction" ||
+              k === "link"
+            ? 0.01
+            : spec.type === "integer" || k === "kv"
+              ? 1
+              : 0.1
+      }
+      value={v[k]}
+      unit={units[k] ?? "mm"}
+      onChange={(n) => change({ [k]: n })}
+    />
+  );
+}
 export function Controls({
   lab,
   title,
   groups,
+  resetFields = [],
   children,
 }: {
   lab: LabProps;
   title: string;
   groups: [string, Param[]][];
+  resetFields?: (keyof LabProps["v"])[];
   children?: ReactNode;
 }) {
-  const { v, id, select, change } = lab;
+  const { id, select, change } = lab;
   return (
     <aside className="card labSide">
       <h2>
@@ -106,14 +157,20 @@ export function Controls({
           title="Restore these dimensions"
           aria-label={"Reset " + title}
           onClick={() => {
-            if (confirm("Restore these dimensions to their initial values?"))
+            if (confirm("Restore these dimensions to their initial values?")) {
+              const defaults = platform(
+                lab.v.bodyStyle,
+                lab.v.modelScale,
+                lab.v.kiosk,
+              ).vehicle!;
               change(
                 Object.fromEntries(
-                  groups.flatMap(([, keys]) =>
-                    keys.map((k) => [k, defaults[k]]),
-                  ),
+                  resetFields
+                    .concat(groups.flatMap(([, keys]) => keys))
+                    .map((k) => [k, defaults[k]]),
                 ),
               );
+            }
           }}
         >
           <RotateCcw />
@@ -136,29 +193,7 @@ export function Controls({
           </summary>
           <div className="params">
             {keys.map((k) => {
-              const spec = specs[k];
-              return (
-                <Slider
-                  key={k}
-                  label={spec.title}
-                  min={spec.minimum}
-                  max={spec.maximum}
-                  step={
-                    k === "grip" ||
-                    k === "mass" ||
-                    k === "module" ||
-                    k === "reduction" ||
-                    k === "link"
-                      ? 0.01
-                      : spec.type === "integer" || k === "kv"
-                        ? 1
-                        : 0.1
-                  }
-                  value={v[k]}
-                  unit={units[k] ?? "mm"}
-                  onChange={(n) => change({ [k]: n })}
-                />
-              );
+              return <VehicleField key={k} lab={lab} field={k} />;
             })}
           </div>
         </details>

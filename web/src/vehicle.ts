@@ -1,8 +1,27 @@
+import { transmission, gearProblem } from "./transmission";
 import schema from "../../docs/profile.schema.json";
 import { nearest, type Layout, type Pose, type Id } from "./model";
 
 export const specs = schema.$defs.Vehicle.properties;
-export type Param = Exclude<keyof typeof specs, "parts" | "paint">;
+export type Param = Exclude<
+  keyof typeof specs,
+  | "rearClearance"
+  | "parts"
+  | "frontMount"
+  | "rearMount"
+  | "magnetShape"
+  | "magnetTarget"
+  | "kiosk"
+  | "cameraFeed"
+  | "paint"
+  | "mount"
+  | "differential"
+  | "bodyStyle"
+  | "modelScale"
+  | "motorCode"
+  | "batteryType"
+  | "packForm"
+>;
 export type Part = {
   name: string;
   stl: string;
@@ -14,14 +33,76 @@ export type Part = {
   pitch: number;
   scale: number;
 };
-export type Vehicle = Record<Param, number> & { paint: string; parts: Part[] };
+export const mountMethods = specs.frontMount.enum as (
+  "none" | "clips" | "magnets" | "velcro"
+)[];
+export const mountLengths = [
+  "frontSpan",
+  "rearSpan",
+  "frontDrop",
+  "rearDrop",
+  "beamSize",
+  "postD",
+  "clipBore",
+  "clipPitch",
+  "mountPlay",
+  "magnetD",
+  "magnetH",
+  "capH",
+  "padW",
+  "padL",
+  "padH",
+  "padSeat",
+] as const;
+export const mountKeys = [
+  ...mountLengths,
+  "frontStation",
+  "rearStation",
+  "padTilt",
+] as const;
+export const mountExtras = [
+  ...mountKeys,
+  "frontKind",
+  "rearKind",
+  "squareMagnet",
+  "doubleMagnet",
+];
+export type MountMethod = (typeof mountMethods)[number];
+export type Vehicle = Record<Param, number> & {
+  rearClearance: number | null;
+  bodyStyle: import("./presets").Style;
+  modelScale: 10 | 16 | 18 | 24 | 32 | 48 | 64;
+  motorCode: (typeof specs.motorCode.enum)[number];
+  batteryType: (typeof specs.batteryType.enum)[number];
+  packForm: (typeof specs.packForm.enum)[number];
+  frontMount: MountMethod;
+  rearMount: MountMethod;
+  magnetShape: "round" | "square";
+  magnetTarget: "steel" | "magnet";
+  kiosk: boolean;
+  cameraFeed: "esc" | "battery";
+  paint: string;
+  parts: Part[];
+  mount: "right" | "left" | "bevel";
+  differential: "open" | "spool";
+};
 export const defaults = Object.fromEntries(
   Object.entries(specs).map(([key, s]) => [
     key,
     "default" in s ? s.default : [],
   ]),
 ) as unknown as Vehicle;
+export const hardwareScale = (v: Vehicle) => 10 / (v.modelScale || 10);
 export type LabProps = {
+  newPlatform: () => void;
+  workshop: import("./parts").Workshop;
+  setWorkshop: (w: import("./parts").Workshop) => void;
+  updateLayout: (key: import("./model").Key, value: number) => void;
+  part: string;
+  pick: (key: string) => void;
+  navigate: (tab: number) => void;
+  travel: import("./suspension").Travel;
+  moveSuspension: (t: import("./suspension").Travel) => void;
   g: Layout;
   rows: Pose[];
   v: Vehicle;
@@ -65,23 +146,77 @@ export function servo(v: Vehicle, g: Layout, command: number, rows: Pose[]) {
     reachable: span > 0,
   };
 }
-export function drive(v: Vehicle, g: Layout, throttle: number) {
-  const rpm = (v.kv * v.volts * throttle) / 100;
+// Ground coordinates use +Y forward. A positive rake raises the rear.
+// at() measures a plane by its perpendicular offset from the deck underside.
+export function deckPose(v: Vehicle) {
+  const front = v.clearance,
+    rear = v.rearClearance ?? front;
+  const slope = (front - rear) / v.wheelbase;
+  const angle = Math.atan(slope);
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  const at = (y: number, offset = v.thickness) =>
+    front + y * slope + offset / cos;
+  const point = (y: number, z: number) => ({
+    y: y * cos - (z - front) * sin,
+    z: front + y * sin + (z - front) * cos,
+  });
+  return { front, rear, slope, angle, sin, cos, at, point, rake: -angle / rad };
+}
+
+export function deckCentre(v: Vehicle) {
+  const pose = deckPose(v);
+  return {
+    x: 0,
+    y: -v.wheelbase / 2,
+    z: pose.at(-v.wheelbase / 2),
+    roll: -pose.rake,
+    pitch: 0,
+    yaw: 0,
+  };
+}
+
+export function drive(
+  v: Vehicle,
+  g: Layout,
+  throttle: number,
+  workshop?: LabProps["workshop"],
+) {
+  const rpmPerVolt = v.motorCode === "Brushless" ? v.kv : v.ratedRPM / v.ratedV;
+  const rpm = (rpmPerVolt * v.volts * throttle) / 100;
   const ratio = (v.spur / v.pinion) * v.reduction;
-  const centres = ((v.spur + v.pinion) * v.module) / 2;
-  const separation = Math.sqrt(Math.max(0, centres ** 2 - v.motorZ ** 2));
+  const facePinion = workshop?.library.pinion?.values.face,
+    faceSpur = workshop?.library.spur?.values.face;
+  const layout = transmission(v, g, facePinion, faceSpur);
+  const issue = gearProblem(v, layout.centres, facePinion, faceSpur);
+  // Project the motor cylinder onto the deck normal, including tilted shafts.
+  const pose = deckPose(v);
+  const axial = Math.abs(layout.axis[2] * pose.cos - layout.axis[1] * pose.sin);
+  const extent =
+    (v.motorL * axial + v.motorD * Math.sqrt(Math.max(0, 1 - axial ** 2))) / 2;
   const speed = ((rpm / ratio) * Math.PI * g.diameter) / 60000;
   return {
     rpm,
     ratio,
-    centres,
-    separation,
+    ...layout,
+    motorDeckGap:
+      Math.min(
+        ...layout.motors.map(
+          ({ motor: [, y, z] }) => (z - pose.at(y)) * pose.cos,
+        ),
+      ) - extent,
+    issue,
     speed,
-    valid: Math.abs(v.motorZ) < centres,
+    valid: !issue,
   };
 }
-export function checkFit(v: Vehicle, g: Layout, rows: Pose[]) {
-  const power = drive(v, g, 100);
+export function checkFit(
+  v: Vehicle,
+  g: Layout,
+  rows: Pose[],
+  workshop?: LabProps["workshop"],
+) {
+  const power = drive(v, g, 100, workshop);
   const tests: { label: string; pass: boolean; info: string }[] = [];
   const check = (label: string, pass: boolean, info: string) =>
     tests.push({ label, pass, info });
@@ -108,61 +243,169 @@ export function checkFit(v: Vehicle, g: Layout, rows: Pose[]) {
       ? Math.min(...gaps).toFixed(2) + " mm minimum gap"
       : "No solved positions",
   );
+  const scale = hardwareScale(v);
+  if (workshop?.library.pinion?.values.bore != null) {
+    const gap = workshop.library.pinion.values.bore - v.shaftD;
+    check(
+      "Motor shaft / pinion",
+      Math.abs(gap) < 0.05,
+      gap.toFixed(3) + " mm nominal bore difference",
+    );
+  }
+  if (v.motorCode !== "Brushless")
+    check(
+      "Brushed motor voltage",
+      v.volts <= v.ratedV,
+      v.volts +
+        " V pack · " +
+        v.ratedV +
+        " V reference. Verify winding and ESC limits.",
+    );
+  if (v.packForm === "18650")
+    check(
+      "18650 envelope",
+      v.packW >= 18 * v.series && v.packL >= 65 && v.packH >= 18,
+      "Check cell spacing, casing and leads",
+    );
   const half = v.deck / 2;
   check(
     "Battery on deck",
     Math.abs(v.packX) + v.packW / 2 <= half &&
-      v.packY - v.packL / 2 >= -v.wheelbase + 10 &&
-      v.packY + v.packL / 2 <= -20,
+      v.packY - v.packL / 2 >= -v.wheelbase + 10 * scale &&
+      v.packY + v.packL / 2 <= -20 * scale,
     "Check the battery footprint",
   );
   const sx = v.servoX + v.servoW / 4;
   check(
     "Servo on deck",
     Math.abs(sx) + v.servoW / 2 <= half &&
-      v.servoY + v.servoD / 2 <= -20 &&
-      v.servoY - v.servoD / 2 >= -v.wheelbase + 10,
+      v.servoY + v.servoD / 2 <= -20 * scale &&
+      v.servoY - v.servoD / 2 >= -v.wheelbase + 10 * scale,
     "Check case footprint and mounting tabs",
   );
-  const motorY = -v.wheelbase + power.separation;
+  const { motors, envelope } = power;
   const xy = (x: number, y: number, w: number, h: number) =>
     Math.abs(v.packX - x) < (v.packW + w) / 2 &&
     Math.abs(v.packY - y) < (v.packL + h) / 2;
   check(
     "Battery / electronics",
     !xy(v.servoX + v.servoW / 4, v.servoY, v.servoW, v.servoD) &&
-      !xy(half - 14, -v.wheelbase * 0.48, 24, 34),
-    "Top view of servo and ESC",
+      (v.kiosk
+        ? !xy(v.escX, v.escY, v.escW, v.escL) &&
+          !xy(v.vtxX, v.vtxY, v.vtxW, v.vtxL)
+        : !xy(half - 14 * scale, -v.wheelbase * 0.48, 24 * scale, 34 * scale)),
+    v.kiosk
+      ? "Servo, ESC and transmitter footprints"
+      : "Top view of servo and ESC",
   );
+  if (v.kiosk) {
+    check(
+      "Kiosk battery",
+      v.series === 2 &&
+        v.volts === 7.4 &&
+        v.packForm === (v.modelScale === 18 ? "Pouch" : "18650") &&
+        v.batteryType === "LiPo",
+      v.modelScale === 18
+        ? "Compact 2S 7.4 V pouch"
+        : "2S 7.4 V · 18650 LiPo preset",
+    );
+    check(
+      "OpenIPC supply",
+      v.volts >= 6 && v.volts <= 12,
+      v.volts + " V nominal · 6–12 V input · verify loaded voltage",
+    );
+    const boards = [
+      { name: "ESC", x: v.escX, y: v.escY, w: v.escW, l: v.escL },
+      { name: "OpenIPC", x: v.vtxX, y: v.vtxY, w: v.vtxW, l: v.vtxL },
+    ];
+    for (const b of boards) {
+      const clear = (x: number, y: number, w: number, l: number) =>
+        Math.abs(x - b.x) >= (b.w + w) / 2 ||
+        Math.abs(y - b.y) >= (b.l + l) / 2;
+      check(
+        b.name + " placement",
+        Math.abs(b.x) + b.w / 2 <= half &&
+          b.y + b.l / 2 <= -20 * scale &&
+          b.y - b.l / 2 >= -v.wheelbase + 10 * scale &&
+          clear(sx, v.servoY, v.servoW + 8 * scale, v.servoD) &&
+          boards.every((o) => b === o || clear(o.x, o.y, o.w, o.l)) &&
+          motors.every(({ motor }) =>
+            clear(motor[0], motor[1], 2 * envelope[0], 2 * envelope[1]),
+          ),
+        "Deck, steering, motor and board footprints",
+      );
+    }
+  }
   check(
     "Battery / motor",
-    !xy(20 - v.motorL / 2, motorY, v.motorL, v.motorD),
+    motors.every(
+      ({ motor }) => !xy(motor[0], motor[1], envelope[0] * 2, envelope[1] * 2),
+    ),
     "Top view of motor can",
+  );
+  if (!power.bevel) {
+    const clearance = power.spacing - (v.motorD + power.caseDiameter) / 2;
+    const overlap = motors.some(
+      (m) => Math.abs(m.motor[0] - v.driveX) < (v.motorL + power.caseWidth) / 2,
+    );
+    check(
+      "Motor / output case",
+      !overlap || clearance >= 0,
+      overlap
+        ? clearance.toFixed(2) + " mm radial clearance"
+        : "Separate axial positions",
+    );
+  }
+  check(
+    "Motor / rear wheels",
+    motors.every(
+      (m) =>
+        Math.abs(m.motor[0]) + envelope[0] <= (v.track - g.width) / 2 ||
+        Math.abs(m.motor[1] + v.wheelbase) > envelope[1] + g.diameter / 2,
+    ),
+    "Top view of can and rear tyres",
   );
   check(
     "Gear centres",
     power.valid && v.spur > v.pinion,
-    power.centres.toFixed(2) + " mm shaft spacing",
+    power.issue || power.spacing.toFixed(2) + " mm shaft spacing",
   );
-  const clearance = (g.diameter - (v.spur + 2) * v.module) / 2;
+  const bottom = Math.min(power.spurBottom, power.pinionBottom);
   check(
-    "Spur / ground",
-    clearance > 0,
-    clearance.toFixed(2) + " mm below gear",
+    "Gears / ground",
+    bottom > 0,
+    bottom.toFixed(2) + " mm under lowest gear",
   );
-  const motorClearance =
-    g.diameter / 2 + v.motorZ - v.motorD / 2 - v.clearance - v.thickness;
   check(
-    "Motor / deck",
-    motorClearance >= 0,
-    motorClearance.toFixed(2) + " mm above deck",
+    "Motor / deck plane",
+    power.motorDeckGap >= 0,
+    power.motorDeckGap.toFixed(2) + " mm above deck height",
+  );
+  const caseGap =
+    v.gearPlane -
+    (power.bevel ? power.caseDiameter : power.caseWidth) / 2 -
+    (workshop?.library.spur?.values.face ?? 4 * scale) / 2;
+  check(
+    "Spur / output case",
+    caseGap >= 0,
+    caseGap.toFixed(1) + " mm axial gap",
+  );
+  check(
+    "Output / ground",
+    g.diameter > power.caseDiameter,
+    ((g.diameter - power.caseDiameter) / 2).toFixed(1) +
+      " mm under rear output",
   );
   const tyres = Math.max(g.pivot * 2 + 2 * g.offset, v.track) + g.width;
   check(
-    "Body width",
-    tyres < v.bodyW - 2 * v.wall,
-    (v.bodyW - 2 * v.wall - tyres).toFixed(1) +
-      " mm total spare at zero heading",
+    v.bodyStyle === "Formula 1" ? "Sidepods / wheels" : "Body width",
+    v.bodyStyle === "Formula 1"
+      ? v.deck < v.track - g.width
+      : tyres < v.bodyW - 2 * v.wall,
+    v.bodyStyle === "Formula 1"
+      ? "Open wheels · check lock against nose"
+      : (v.bodyW - 2 * v.wall - tyres).toFixed(1) +
+          " mm total spare at zero heading",
   );
   const reach = Math.max(
     g.diameter / 2,

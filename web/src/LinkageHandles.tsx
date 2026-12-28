@@ -49,6 +49,7 @@ export function LinkageHandles({
   travel,
   wheels,
   editor,
+  unit,
   freeze,
   viewWidth,
   viewHeight,
@@ -57,6 +58,7 @@ export function LinkageHandles({
   travel: number;
   wheels: Wheel[];
   editor: LinkageEditor;
+  unit: number;
   freeze: (held: boolean) => void;
   viewWidth: number;
   viewHeight: number;
@@ -177,7 +179,7 @@ export function LinkageHandles({
                 axis: [Math.cos(angle), Math.sin(angle)],
                 start: [e.clientX, e.clientY],
                 value: editor.values[key],
-                scale,
+                scale: scale / unit,
               };
               editor.highlight(key);
               freeze(true);

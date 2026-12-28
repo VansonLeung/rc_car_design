@@ -1,3 +1,4 @@
+import { checkSolid } from "./solid.mjs";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -138,6 +139,8 @@ try {
   assert.equal(await p.evaluate(() => window.blank), false);
   await click("Open profile");
   await click("Example");
+  await p.locator("dialog").waitFor({ state: "hidden" });
+  assert.equal(await field("Tie rod").inputValue(), "40");
   await settled();
   await p.locator("#travel").fill("4.5");
   await check(".readouts", "17.48°");
@@ -292,6 +295,21 @@ try {
   await click("Open profile");
   await click("Drift");
   await settled();
+  await click("Suspension");
+  await check(".wheelCheck", "Steering arm");
+  await click("Positive full steering");
+  await check(".wheelCheck", "Upper wishbone");
+  await check(".wheelCheck", "Damper");
+  await click("Show clashes");
+  await click("Negative full steering");
+  await check(".wheelCheck", "Lower wishbone");
+  await field("Hub offset").fill("18");
+  await check(".wheelCheck", "No wheel contact found");
+  await check(".lockTest + .labField + small", "206.0 mm");
+  await field("Hub offset").fill("8");
+  await check(".wheelCheck", "Wheel contact detected");
+  await click("Normal view");
+  await click("Centre steering");
   await click("Servo");
   await check(".labBelow", "101 / 101");
   await field("Shaft Y").fill("-90");
@@ -307,8 +325,102 @@ try {
   await check(".metrics", "12.07");
   await click("3D assembly");
   await p.locator(".scene canvas, .scene svg").waitFor();
+  const height = field("Ground clearance");
+  const heightSlider = grip("Ground clearance slider");
+  await heightSlider.press("Home");
+  await check(".chassisHeight", "Screws reach the ground");
+  await heightSlider.press("End");
+  await check(".chassisHeight", "Motor extends below");
+  await height.fill("6.125");
+  await click("+0.5 mm");
+  assert.equal(await heightSlider.inputValue(), "6.625");
+  await click("Suspension");
+  await p.locator(".chassisHeight > summary").click();
+  assert.equal(await height.inputValue(), "6.625");
+  await click("−0.5 mm");
+  await click("Body designer");
+  await p.locator(".chassisHeight > summary").click();
+  assert.equal(await height.inputValue(), "6.125");
+  const linked = p.getByLabel("Link front and rear");
+  await linked.uncheck();
+  await field("Rear clearance").fill("4.125");
+  await check(".heightReadings", "-0.45°");
+  await click("+0.5 mm");
+  assert.equal(await field("Front clearance").inputValue(), "6.625");
+  assert.equal(await field("Rear clearance").inputValue(), "4.625");
+  await linked.check();
+  assert.equal(await height.inputValue(), "6.625");
+  await click("Restore template height");
+  await click("3D assembly");
+  assert.equal(await height.inputValue(), "7");
+  await check("output[aria-label='Motor direction']", "Forward");
+  await field("Motor input").fill("-50");
+  await check("output[aria-label='Motor direction']", "Reverse");
+  assert.equal(await grip("Motor input slider").inputValue(), "-50");
+  await click("Motor & throttle");
+  assert.equal(await field("Throttle").inputValue(), "-50");
+  await check(".metrics", "-12.07");
+  await click("3D assembly");
+  await click("Stop motor");
+  await check("output[aria-label='Motor direction']", "Stopped");
+  assert.equal(await field("Motor input").inputValue(), "0");
+  await field("Shell opacity").fill("35");
+  const shell = p.getByRole("button", { name: "Shell", exact: true });
+  assert.equal(await shell.getAttribute("aria-pressed"), "true");
+  await field("Explode").fill("15");
+  assert.equal(await grip("Shell opacity slider").inputValue(), "35");
+  await shell.click();
+  assert.equal(await shell.getAttribute("aria-pressed"), "false");
+  await shell.click();
+  assert.equal(await field("Shell opacity").inputValue(), "35");
+  await field("Explode").fill("0");
+  await shell.click();
   await field("Wheelbase").fill("260");
   await click("Top");
+  // The workbench keeps the active model and edits while its panels resize.
+  const sceneWidth = () => p.locator(".scene").evaluate((el) => el.clientWidth);
+  const initialWidth = await sceneWidth();
+  await click("Hide panels");
+  assert.ok((await sceneWidth()) > initialWidth);
+  assert.ok(await p.locator("main > aside").isHidden());
+  await p.setViewportSize({ width: 1920, height: 1080 });
+  await p.waitForFunction(() => {
+    const host = document.querySelector(".scene");
+    const render = host.firstElementChild;
+    return (
+      host.clientWidth > 1800 &&
+      host.clientHeight > 900 &&
+      render.clientWidth === host.clientWidth &&
+      render.clientHeight === host.clientHeight
+    );
+  });
+  if (await p.evaluate(() => document.fullscreenEnabled)) {
+    await click("Enter fullscreen");
+    await click("Exit fullscreen");
+    await click("Enter fullscreen");
+    await p.waitForFunction(() => !!document.fullscreenElement);
+    await p.evaluate(() => document.exitFullscreen());
+    await p.getByRole("button", { name: "Enter fullscreen" }).waitFor();
+  }
+  await click("Show panels");
+  assert.equal(await field("Wheelbase").inputValue(), "260");
+  assert.equal(
+    await p
+      .getByRole("button", { name: "Top", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await click("Show details");
+  await p
+    .locator(".workspace > .labBelow")
+    .first()
+    .evaluate((el) => {
+      if (el.getBoundingClientRect().top >= innerHeight)
+        throw Error("Details not in view");
+    });
+  await click("Back to preview");
+  assert.equal(await p.locator(".workspace").evaluate((el) => el.scrollTop), 0);
+  await p.setViewportSize({ width: 1320, height: 900 });
   await click("Orbit");
   const meshes = [];
   for (const name of [
@@ -352,11 +464,180 @@ try {
     1,
   );
   await click("Body designer");
+  await field("Motor input").fill("-25");
+  await check("output[aria-label='Motor direction']", "Reverse");
+  await click("Stop motor");
+  await field("Shell opacity").fill("0");
+  assert.equal(await grip("Shell opacity slider").inputValue(), "0");
+  await field("Shell opacity").fill("100");
   await field("Overhang").fill("30");
   assert.ok(await p.getByRole("button", { name: "Export STL" }).isDisabled());
   await field("Overhang").fill("58");
   await field("Roof height").fill("122");
   await click("Paint #228d80");
+  await click("Parts designer");
+  const choosePart = async (name) => {
+    await p.getByLabel("Find a part").fill(name);
+    await p
+      .locator(".catalogue .partChoice")
+      .filter({ hasText: name })
+      .first()
+      .click();
+    await p.getByLabel("Find a part").fill("");
+  };
+  assert.equal(await field("Horn radius").inputValue(), "22");
+  await field("Horn radius").fill("23");
+  await field("Link holes").fill("3");
+  await click("Duplicate");
+  await field("Horn radius").fill("29");
+  await p.getByLabel("Part name").fill("Long horn");
+  const getFile = async (name) => {
+    // Headless Chrome may render the 2400 px studio image in software.
+    const download = p.waitForEvent("download", {
+      timeout: name === "Save render PNG" ? 15000 : 4000,
+    });
+    await click(name);
+    return readFile(await (await download).path());
+  };
+  const plain = await getFile("Export STL");
+  checkSolid("Long horn", plain);
+  const texture = p.getByRole("combobox", { name: "Texture", exact: true });
+  await texture.selectOption("Carbon weave");
+  await field("Tile width").fill("7");
+  await field("Rotation").fill("45");
+  await field("Relief").fill("23");
+  await click("Studio");
+  const rendered = await getFile("Save render PNG");
+  assert.equal(rendered.toString("ascii", 1, 4), "PNG");
+  assert.ok(rendered.length > 10000);
+  await texture.selectOption("Custom image");
+  await p.getByLabel("Upload texture").setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: rendered,
+  });
+  await p.getByAltText("Texture tile").waitFor();
+  await p.waitForFunction(
+    () => document.querySelector('img[alt="Texture tile"]')?.naturalWidth > 0,
+  );
+  assert.deepEqual(await getFile("Export STL"), plain);
+  const partJson = await getFile("Part JSON");
+  assert.equal(JSON.parse(partJson).part.values.horn, 29);
+  assert.match(
+    JSON.parse(partJson).part.textureImage,
+    /^data:image\/(webp|png);base64,/,
+  );
+  assert.equal(JSON.parse(partJson).part.textureAngle, 45);
+  await click("Add to assembly");
+  await field("Instance x").fill("13");
+  await click("Add child");
+  await field("Instance z").fill("4");
+  await field("Joint position").fill("15");
+  await click("Isolate");
+  await click("Make independent copy");
+  await click("Edit in Parts Designer");
+  await field("Outside Ø").fill("13");
+  await click("3D assembly");
+  if (!(await p.locator(".treeList").isVisible()))
+    await p.locator(".assemblyTree > summary").click();
+  await p
+    .locator(".treeList .partChoice")
+    .filter({ hasText: "Long horn" })
+    .click();
+  const subtree = await getFile("Subassembly JSON");
+  assert.equal(JSON.parse(subtree).nodes.length, 2);
+  assert.equal(JSON.parse(subtree).nodes[1].displacement, 15);
+  await click("Parts designer");
+  await p.getByLabel("Import part").setInputFiles({
+    name: "Group.json",
+    mimeType: "application/json",
+    buffer: subtree,
+  });
+  await field("Instance x").fill("-15");
+  await click("Parts designer");
+  await choosePart("Spur gear");
+  await field("Spur teeth").fill("74");
+  checkSolid("Spur", await getFile("Export STL"));
+  await choosePart("Tie rod");
+  await field("Tie rod").fill("50.4");
+  await click("Steering");
+  await settled();
+  assert.equal(await field("Tie rod").inputValue(), "50.4");
+  await click("Servo");
+  assert.equal(await field("Horn radius").inputValue(), "23");
+  await click("Motor & throttle");
+  assert.equal(await field("Spur teeth").inputValue(), "74");
+  await click("Suspension");
+  await field("Lower arm").fill("45");
+  await click("Front right");
+  assert.equal(await field("Lower arm").inputValue(), "45");
+  await p.getByLabel("Mirror edits across this axle").uncheck();
+  await field("Lower arm").fill("47");
+  await click("Front left");
+  assert.equal(await field("Lower arm").inputValue(), "45");
+  await field("Wheel travel").fill("5");
+  const csvTravel = await getFile("Travel CSV");
+  assert.equal(csvTravel.toString().split("\n").length, 82);
+  await p.getByLabel("Suspension view").selectOption("Diagram");
+  await click("Cycle travel");
+  await wait(300);
+  const suspension = p.getByRole("switch", { name: "Suspension", exact: true });
+  await suspension.uncheck();
+  await check("aside", "Rigid chassis");
+  assert.equal(await field("Wheel travel").count(), 0);
+  assert.equal(
+    await p.getByRole("button", { name: "Pause", exact: true }).count(),
+    0,
+  );
+  await p.getByLabel("Suspension view").selectOption("3D axle");
+  await click("Positive full steering");
+  await check(".wheelCheck", "fixed brackets");
+  assert.ok(!(await p.locator(".wheelCheck").innerText()).includes("wishbone"));
+  await suspension.check();
+  assert.equal(await field("Wheel travel").inputValue(), "0");
+  assert.equal(await field("Lower arm").inputValue(), "45");
+  await click("Cycle travel");
+  await click("Pause");
+  await click("Ride height");
+  await click("Wheels off");
+  await p.getByLabel("Suspension view").selectOption("Hub close-up");
+  await p.getByLabel("Suspension view").selectOption("3D axle");
+  await field("Steering input").fill("90");
+  await field("Wheel travel").fill("-7");
+  await click("Show wheels");
+  await click("Ride height");
+  await click("Neutral");
+  await click("Rear left");
+  await p.getByLabel("Motor mounting").selectOption("vertical");
+  assert.equal(await field("Motor inclination").inputValue(), "90");
+  await field("Motor inclination").fill("60");
+  await field("Pinion angle").fill("32");
+  await p.getByLabel("Drive motors").selectOption("2");
+  await field("Pinion separation").fill("20");
+  await check(".rearDrive .errorBox", "Motor cans overlap");
+  await field("Pinion separation").fill("150");
+  await p.getByLabel("Rear differential").selectOption("open");
+  await p.getByText("Output speed test", { exact: true }).click();
+  await field("Speed split").fill("40");
+  await check(".rearDrive output", "RL 600 · RR 1400 rpm");
+  await click("Rear right");
+  assert.equal(await field("Motor inclination").inputValue(), "60");
+  await p
+    .locator(".rearDrive summary")
+    .filter({ hasText: "Gear mesh" })
+    .click();
+  await field("Pinion slide").fill("6");
+  await check(".rearDrive .errorBox", "do not overlap");
+  await click("Return to mesh");
+  assert.equal(await p.locator(".rearDrive .errorBox").count(), 0);
+  await click("Motor & throttle");
+  await click("Mounted drive");
+  await p.locator(".scene canvas, .scene svg").waitFor();
+  await click("Gear diagram");
+  await click("Suspension");
+  await suspension.uncheck();
+  await click("Rear right");
+  assert.equal(await p.getByLabel("Rear differential").inputValue(), "open");
   await click("Save");
   await p.getByLabel("Profile name").fill("Complete");
   await click("Save profile");
@@ -365,6 +646,30 @@ try {
   await click("Open profile");
   await click("Complete");
   await settled();
+  await click("Suspension");
+  assert.equal(await suspension.isChecked(), false);
+  await suspension.check();
+  await click("Front right");
+  assert.equal(await field("Lower arm").inputValue(), "47");
+  await click("Rear right");
+  assert.equal(await field("Pinion angle").inputValue(), "32");
+  assert.equal(await field("Pinion separation").inputValue(), "150");
+  assert.equal(await field("Motor inclination").inputValue(), "60");
+  assert.equal(await p.getByLabel("Rear differential").inputValue(), "open");
+  await click("Parts designer");
+  await choosePart("Long horn");
+  assert.equal(await field("Horn radius").inputValue(), "29");
+  assert.equal(await texture.inputValue(), "Custom image");
+  assert.equal(await field("Tile width").inputValue(), "7");
+  await p.getByAltText("Texture tile").waitFor();
+  await click("Remove image");
+  assert.equal(await texture.inputValue(), "Plain");
+  await choosePart("Servo horn");
+  await field("Horn radius").fill("21");
+  await choosePart("Tie rod");
+  await field("Tie rod").fill("50.25");
+  await p.locator("button.primary:enabled").first().waitFor();
+
   await click("3D assembly");
   assert.equal(await field("Part yaw").inputValue(), "35");
   assert.equal(await field("Wheelbase").inputValue(), "260");
@@ -397,8 +702,20 @@ try {
   await click("Reset");
   await click("Full course");
   await p.getByLabel("Course", { exact: true }).selectOption("Slalom");
+  await p.setViewportSize({ width: 768, height: 1024 });
+  await click("Parts designer");
+  const partsView = await p.locator(".workspace").boundingBox();
+  for (const selector of [".catalogue", ".inspector"]) {
+    const panel = await p.locator(selector).boundingBox();
+    assert.ok(
+      panel.x >= partsView.x + partsView.width &&
+        panel.y + panel.height <= 1024,
+    );
+  }
   await p.setViewportSize({ width: 390, height: 840 });
   for (const name of [
+    "Parts designer",
+    "Suspension",
     "Servo",
     "Motor & throttle",
     "3D assembly",
@@ -408,11 +725,145 @@ try {
   ]) {
     await click(name);
     await p.locator("main").waitFor();
+    assert.ok(
+      await p.evaluate(() => {
+        const tab = document
+          .querySelector(".labNav [aria-pressed=true]")
+          .getBoundingClientRect();
+        return (
+          tab.left >= 0 &&
+          tab.right <= innerWidth &&
+          document.documentElement.scrollHeight <= innerHeight &&
+          [
+            ...document.querySelectorAll(
+              "main, main > aside, .workspace > .card",
+            ),
+          ].every((el) => el.scrollWidth <= el.clientWidth + 1)
+        );
+      }),
+      name,
+    );
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth),
       390,
       name,
     );
+  }
+  await click("Go to settings");
+  assert.ok((await p.locator("main > aside").boundingBox()).y < 120);
+  await click("Back to preview");
+  assert.ok((await p.locator(".mechanism").boundingBox()).y < 120);
+  await click("Platform templates");
+  await click("Toyota Hiace van");
+  await click("1:64");
+  await check(".templateSpec", "73.36");
+  await click("Create from template");
+  await check(".platformButton", "1:64");
+  await check(".metrics", "73.36");
+  assert.equal(await field("Body width").inputValue(), "26.484");
+  checkSolid("Micro shell", await getFile("Export STL"));
+  await click("Motor & throttle");
+  const motors = p.getByLabel("Motor preset", { exact: true });
+  await motors.selectOption("716");
+  assert.equal(await field("Motor diameter").inputValue(), "7");
+  await field("Throttle").fill("100");
+  await check(".metrics", "45,000");
+  await p
+    .getByLabel("Battery preset", { exact: true })
+    .selectOption({ label: "5200 mAh · 60C · 7.4 V" });
+  await check(".presetControls", "136 × 46 × 25.5");
+  await click("Save");
+  await p.getByLabel("Profile name").fill("Template copy");
+  await click("Save profile");
+  await check(".toast", "Template copy");
+  await click("Open profile");
+  await click("Drift");
+  await click("Open profile");
+  await click("Template copy");
+  assert.equal(await motors.inputValue(), "716");
+  await check(".presetControls", "38.48 Wh");
+  await click("3D assembly");
+  await click("Platform templates");
+  await click("KMB double-decker");
+  await click("1:10");
+  await check(".templateSpec", "6 wheels");
+  await click("Create from template");
+  await check(".metrics", "1200.00");
+  checkSolid("KMB shell", await getFile("Export STL"));
+  for (const [family, leads] of [
+    ["RC drift car", 10],
+    ["Formula 1", 10],
+  ]) {
+    await click("Platform templates");
+    await click(family);
+    await click("Mall kiosk");
+    await click(family === "Formula 1" ? "1:18" : "1:16");
+    await check(".templateSpec", "370");
+    await check(".templateSpec", "Open differential");
+    await click("Create from template");
+    await check(".kioskPanel", "7.4 V nominal");
+    await p.locator(".mountPanel > summary").click();
+    await p.getByLabel("Front mount", { exact: true }).selectOption("clips");
+    await p.getByLabel("Rear mount", { exact: true }).selectOption("magnets");
+    await field("Lift shell").fill("25");
+    await check(".mountPanel", "separated");
+    await p.getByText("Mount hardware and STL", { exact: true }).click();
+    checkSolid("Body support", await getFile("Export support STL"));
+    await p.getByLabel("Wiring view").selectOption("video");
+    await p.getByLabel("Camera power").selectOption("battery");
+    await p.locator(".kioskPanel summary").first().click();
+    const routes = JSON.parse(await getFile("Download wiring"));
+    assert.equal(routes.length, leads);
+    assert.equal(routes.filter((r) => r.from === "Pack branch").length, 2);
+    if (family === "Formula 1") {
+      await height.fill("3.125");
+      await linked.uncheck();
+      await field("Rear clearance").fill("4.125");
+      await check(".heightReadings", "0.29°");
+      await p.locator(".rigidBrackets summary").click();
+      await field("Front slot travel").fill("2.5");
+      await field("Rear slot travel").fill("3");
+      checkSolid("Front plate", await getFile("Export bracket STL"));
+      await p.getByLabel("Bracket corner").selectOption("RR");
+      await p.getByLabel("Bracket part").selectOption("Rail block");
+      checkSolid("Rear block", await getFile("Export bracket STL"));
+      await click("Save");
+      await p.getByLabel("Profile name").fill("Kiosk copy");
+      await click("Save profile");
+      await check(".toast", "Kiosk copy");
+      await click("Open profile");
+      await click("Drift");
+      await click("Open profile");
+      await click("Kiosk copy");
+      assert.equal(await field("Front clearance").inputValue(), "3.125");
+      assert.equal(await field("Rear clearance").inputValue(), "4.125");
+      await p.locator(".rigidBrackets summary").click();
+      assert.equal(await field("Front slot travel").inputValue(), "2.5");
+      assert.equal(await field("Rear slot travel").inputValue(), "3");
+      await click("Restore template height");
+      assert.equal(await height.inputValue(), "2.778");
+      assert.equal(await p.getByLabel("Camera power").inputValue(), "battery");
+      assert.equal(
+        await p.getByLabel("Rear mount", { exact: true }).inputValue(),
+        "magnets",
+      );
+      await click("Testing");
+      assert.equal(await field("Forward limit").inputValue(), "6");
+      await click("Simulate radio loss");
+      await click("Restore radio");
+      await p.getByText("Service checks", { exact: true }).click();
+      await p.getByLabel("Shell supports and retainers").check();
+      assert.equal(
+        JSON.parse(await getFile("Download inspection")).manualChecks[1]
+          .checked,
+        true,
+      );
+    }
+    await click("Suspension");
+    assert.ok(await suspension.isDisabled());
+    assert.ok(!(await suspension.isChecked()));
+    await click("Body designer");
+    checkSolid(family + " kiosk shell", await getFile("Export STL"));
   }
   for (const [name, data] of meshes) checkSolid(name, data);
 
@@ -426,44 +877,4 @@ try {
   if (browser) await browser.close();
   server.kill();
   await rm(dir, { recursive: true, force: true });
-}
-
-// A closed, consistently oriented binary STL has a reverse edge for every
-// triangle edge, no zero-area faces and positive signed volume.
-function checkSolid(name, data) {
-  const count = data.readUInt32LE(80);
-  assert.equal(data.length, 84 + 50 * count);
-  const edges = new Set();
-  let volume = 0;
-  for (let i = 0; i < count; i++) {
-    const [a, b, c] = [0, 1, 2].map((j) =>
-      [0, 1, 2].map((k) => data.readFloatLE(96 + 50 * i + 12 * j + 4 * k)),
-    );
-    const cross = (u, v) => [
-      u[1] * v[2] - u[2] * v[1],
-      u[2] * v[0] - u[0] * v[2],
-      u[0] * v[1] - u[1] * v[0],
-    ];
-    const normal = cross(
-      b.map((v, j) => v - a[j]),
-      c.map((v, j) => v - a[j]),
-    );
-    assert.ok(Math.hypot(...normal) > 1e-8, name + " degenerate face " + i);
-    volume += normal.reduce((sum, x, k) => sum + x * a[k], 0) / 6;
-    for (const [p, q] of [
-      [a, b],
-      [b, c],
-      [c, a],
-    ]) {
-      const edge = p + "|" + q;
-      assert.ok(!edges.has(edge), name + " repeated edge " + edge);
-      edges.add(edge);
-    }
-  }
-  for (const edge of edges)
-    assert.ok(
-      edges.has(edge.split("|").reverse().join("|")),
-      name + " unmatched edge " + edge,
-    );
-  assert.ok(volume > 0, name + " reversed solid");
 }

@@ -1,3 +1,4 @@
+import { referenceLayout, referencePose } from "./scaling";
 import { useState } from "react";
 import {
   Minus,
@@ -214,6 +215,7 @@ function Defs() {
 }
 
 export function Assembly({
+  unit = 1,
   id,
   g,
   r,
@@ -223,6 +225,7 @@ export function Assembly({
   onTravel,
   editor,
 }: {
+  unit?: number;
   id: Id;
   g: Layout;
   r?: Pose;
@@ -232,6 +235,11 @@ export function Assembly({
   onTravel: (d: number) => void;
   editor: LinkageEditor;
 }) {
+  if (unit !== 1) {
+    g = referenceLayout(g, unit);
+    if (r) r = referencePose(r, unit);
+    if (other) other = referencePose(other, unit);
+  }
   const [handles, showHandles] = useState(true);
   const [fixedView, setFixedView] = useState<Point>();
   const [zoom, setZoom] = useState(1);
@@ -333,7 +341,7 @@ export function Assembly({
             if (drag) {
               const scale = e.currentTarget.getScreenCTM()!.a;
               if (Number.isFinite(drag[4]))
-                onTravel(drag[4] + (e.clientX - drag[0]) / scale);
+                onTravel(unit * (drag[4] + (e.clientX - drag[0]) / scale));
               else
                 setPan([
                   drag[2] - (e.clientX - drag[0]) / scale,
@@ -512,6 +520,7 @@ export function Assembly({
                     g={g}
                     travel={r.d}
                     wheels={wheels}
+                    unit={unit}
                     editor={editor}
                     viewWidth={(2 * width) / zoom}
                     viewHeight={(2 * height) / zoom}
@@ -554,7 +563,7 @@ export function Assembly({
                     fill="#151c22"
                   />
                   <text y="-39.85" fill="#d5dee8">
-                    {Number((2 * g.pivot).toFixed(3))} mm
+                    {Number((2 * g.pivot * unit).toFixed(3))} mm
                   </text>
                 </g>
               )}
@@ -566,7 +575,8 @@ export function Assembly({
                   fill="none"
                 />
                 <text y="1.15" fill={tint}>
-                  {fmt(r.d, Number.isInteger(r.d * 10) ? 1 : 3)} mm
+                  {fmt(r.d * unit, Number.isInteger(r.d * unit * 10) ? 1 : 3)}{" "}
+                  mm
                 </text>
               </g>
             </g>
@@ -576,7 +586,9 @@ export function Assembly({
           <MoveUp size={17} />
           FRONT
         </div>
-        <small className="gridnote">5 mm grid</small>
+        <small className="gridnote">
+          {Number((5 * unit).toFixed(3))} mm grid
+        </small>
         {handles && editor.active && (
           <div className="handleInfo">
             {fields[editor.active]}{" "}
@@ -606,10 +618,11 @@ export function Assembly({
                 <span key={i}>
                   {axes[i]} joint offset{" "}
                   {fmt(
-                    Math.hypot(
-                      w.rodEnd[0] - w.hole[0],
-                      w.rodEnd[1] - w.hole[1],
-                    ),
+                    unit *
+                      Math.hypot(
+                        w.rodEnd[0] - w.hole[0],
+                        w.rodEnd[1] - w.hole[1],
+                      ),
                   )}{" "}
                   mm
                 </span>

@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { checkFit, type LabProps } from "./vehicle";
+import { bench } from "./bench";
+import { type LabProps } from "./vehicle";
 export function FitChecks({ lab }: { lab: LabProps }) {
   const checks = useMemo(
-    () => checkFit(lab.v, lab.g, lab.rows),
-    [lab.v, lab.g, lab.rows],
+    () => bench(lab),
+    [lab.v, lab.g, lab.rows, lab.workshop],
   );
   return (
     <div className="card labBelow">
@@ -28,8 +29,9 @@ export function FitChecks({ lab }: { lab: LabProps }) {
       </div>
       <p>
         Checks use 101 steering commands, nominal dimensions and selected
-        component footprints. Verify suspension movement, printed fits and
-        imported meshes separately.
+        component footprints. Suspension checks use a front-view model. Use
+        Suspension → FL or FR to check wheel interiors at both steering limits.
+        Verify 3D clearances, printed fits and imported meshes separately.
       </p>
     </div>
   );

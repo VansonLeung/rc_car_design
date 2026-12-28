@@ -1,0 +1,335 @@
+/* Keep print output independent of the on-screen application frame. */
+@media screen {
+  .app {
+    --gutter: clamp(8px, 1vw, 18px);
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+  }
+  .actionsBar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .profile {
+    min-width: 0;
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .actionsBar .sep {
+    margin-inline: 4px;
+    height: 22px;
+    background: #39414c;
+  }
+  .actionsBar button:has(> svg:only-child) {
+    padding: 0;
+    width: 35px;
+  }
+  .profile[data-dirty="true"]::after {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .detailJump {
+    width: 99px;
+  }
+  .app:not(:has(.workspace > :nth-child(2))) .detailJump,
+  .panelJump {
+    display: none;
+  }
+  .toast {
+    z-index: 3;
+  }
+  .labWait {
+    overflow: auto;
+  }
+  .viewControls .miniBar select {
+    min-width: 128px;
+  }
+  .workspace > .card > h2 {
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+}
+
+/* Fit navigation and tools on one line on large displays. */
+@media screen and (min-width: 1360px) {
+  header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--gutter);
+    padding-inline: var(--gutter);
+  }
+  nav {
+    display: contents;
+  }
+  nav .crumb,
+  nav strong,
+  nav .spacer {
+    display: none;
+  }
+  .labNav {
+    grid-area: 1 / 2;
+    padding: 0;
+    gap: 0;
+    justify-content: safe center;
+  }
+  .labNav button {
+    min-height: 56px;
+    padding: 0 clamp(7px, 1vw - 10px, 16px);
+  }
+  .profile {
+    max-width: clamp(110px, 100vw - 1660px, 260px);
+  }
+}
+
+@media screen and (min-width: 1360px) and (max-width: 1640px) {
+  .brand {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 28px;
+  }
+  .labNav button {
+    font-size: 12px;
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  .actionsBar button:not(.profile) span {
+    display: none;
+  }
+  .actionsBar button:not(.profile) {
+    width: 35px;
+    padding: 0;
+  }
+}
+
+@media screen and (min-width: 761px) {
+  main {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+  main > aside.card,
+  .workspace {
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #465260 transparent;
+    overscroll-behavior: contain;
+  }
+  .workspace {
+    container-type: size;
+  }
+  /* The preview uses the space left over after its controls and readings.
+     Short windows scroll instead of compressing a drawing beyond use. */
+  .workspace > .card:first-child,
+  .sceneBox {
+    display: flex;
+    flex-direction: column;
+  }
+  .workspace > .card:first-child {
+    min-height: 100%;
+  }
+  .sceneBox,
+  .sceneViewport,
+  .assembly,
+  .blueprint,
+  .track {
+    flex: 1 0 auto;
+  }
+  .sceneViewport,
+  .assembly,
+  .blueprint,
+  .track {
+    min-height: max(260px, 50cqh);
+  }
+  .blueprint,
+  .track {
+    height: 0;
+    max-height: none;
+  }
+  .app .scene,
+  .mechanism {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+  .canvasTools {
+    z-index: 1;
+  }
+  .app[data-focused="true"] main {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .app[data-focused="true"] aside {
+    display: none;
+  }
+  .app[data-focused="true"] .sceneViewport {
+    min-height: max(260px, calc(100cqh - 54px));
+  }
+  .app[data-focused="true"] .panelToggle {
+    color: var(--accent);
+    border-color: currentColor;
+  }
+}
+
+/* On portrait tablets, leave room for charts below wide drawings. */
+@container (max-aspect-ratio: 1 / 1) {
+  .workspace > .card:first-child:has(.assembly, .blueprint, .track) {
+    min-height: auto;
+  }
+  .workspace :is(.assembly, .blueprint, .track) {
+    min-height: 65cqw;
+  }
+}
+
+/* Use the width beside the model for adjustments on wide workspaces. */
+@container (min-width: 920px) and (min-height: 515px) {
+  .app[data-focused="false"] .workspace > .card:has(.viewControls) {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) clamp(300px, 23cqw, 375px);
+  }
+  .workspace > .card:has(.viewControls) > h2 {
+    grid-column: 1 / -1;
+  }
+  .app[data-focused="false"] .viewControls {
+    border-left: 1px solid var(--line);
+  }
+  .app[data-focused="false"] .viewControls :is(.labBar, .readouts) {
+    flex-wrap: wrap;
+    gap: 12px 6px;
+  }
+  .app[data-focused="false"] .viewControls .labField {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .app[data-focused="false"] .viewControls .readouts > div {
+    min-width: 42%;
+    border: 0;
+  }
+  .app[data-focused="false"] .viewControls .readouts b {
+    font-size: 18px;
+  }
+}
+
+@media screen and (max-height: 900px) {
+  .workspace > .card > h2 {
+    min-height: 42px;
+  }
+  .workspace
+    :is(.labBar, .miniBar, .sceneAction, .wheelCheck, .rack, .readouts) {
+    padding-block: 8px;
+  }
+  .workspace .readouts b {
+    font-size: clamp(16px, 1.4vw, 22px);
+  }
+}
+
+@media screen and (max-height: 480px) {
+  nav {
+    height: 43px;
+  }
+  .labNav button {
+    min-height: 33px;
+    padding-bottom: 0;
+  }
+}
+@media screen and (min-width: 761px) and (max-height: 480px) {
+  .app .sceneViewport,
+  .app[data-focused="true"] .sceneViewport {
+    min-height: max(200px, calc(100cqh - 54px));
+  }
+}
+
+@media screen and (min-width: 761px) and (max-width: 900px) {
+  .labNav button {
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+  .labNav button svg {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .detailJump,
+  .panelToggle {
+    display: none;
+  }
+  .panelJump {
+    display: inline-flex;
+  }
+  main {
+    min-height: 0;
+    overflow-y: auto;
+    scroll-padding-top: var(--gutter);
+  }
+  main > aside,
+  .workspace > * {
+    flex: none;
+    width: 100%;
+  }
+  .workspace > .card:first-child {
+    order: -1;
+  }
+  .workspace > .labBelow,
+  .workspace > .sweepResults {
+    order: 1;
+    margin: 0;
+  }
+  .app .scene {
+    height: clamp(275px, 50dvh, 480px);
+  }
+  .workspace > .card > h2 {
+    padding-inline: 12px;
+  }
+  .workspace .labBar {
+    flex-wrap: wrap;
+  }
+  .workspace .labField {
+    min-width: min(215px, 100%);
+  }
+  .sceneTools {
+    top: 7px;
+    left: 7px;
+    max-width: calc(100% - 14px);
+  }
+  .sceneTools button {
+    padding-inline: 6px;
+  }
+}
+@media screen and (max-width: 560px) {
+  .actionsBar button span {
+    display: none;
+  }
+  .actionsBar button {
+    width: 35px;
+    padding: 0;
+  }
+  .actionsBar .sep {
+    display: none;
+  }
+  .actionsBar {
+    gap: 4px;
+  }
+  .workspace .readouts b {
+    font-size: clamp(12px, 3.7vw, 17px);
+  }
+}
+@media screen and (max-width: 365px) {
+  .brand span,
+  .tools .overlay svg {
+    display: none;
+  }
+  .canvasTools {
+    gap: 0;
+    inset-inline: 5px;
+  }
+}

@@ -4,7 +4,7 @@
 
 **Longer-term test of success** — Build a second car using parts, calculations and test procedures from the first. Changing its wheelbase, body or servo should leave the original car reproducible.
 
-**Status** — Steering Lab is implemented. Five [interactive prototypes](LABS.md) now cover servo geometry, electric rear drive, 3D assembly, body design and driving tests. The physical milestones below remain open. Next, measure the front assembly and verify the printed fits. See the [launch guide](../README.md).
+**Status** — Steering Lab is implemented. The [other labs](LABS.md) now cover parts design, double-wishbone kinematics, servo geometry, electric rear drive, 3D assembly, body design and driving tests. The physical milestones below remain open. Next, measure the front assembly and verify the printed fits. See the [launch guide](../README.md).
 
 ## Development order
 

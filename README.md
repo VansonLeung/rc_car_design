@@ -1,10 +1,12 @@
 # RC Workbench
 
-Design an electric rear-drive RC car in six local labs. Each profile combines two steering layouts with a shared vehicle, body and imported parts. The [lab guide](docs/LABS.md) explains the controls, prototype exports, model limits and what to measure next.
+Design an electric rear-drive RC car in eight local labs. Each profile combines two steering layouts with a shared vehicle, body and imported parts. The [lab guide](docs/LABS.md) explains the controls, prototype exports, model limits and what to measure next.
+
+Start from one of [29 platform templates](docs/PLATFORMS.md) using **Templates** in Steering. The library includes drift, Formula 1, Defender, KMB and Hiace shells plus battery and motor presets. For rigid brushed drift and Formula 1 cars with OpenIPC cameras, select **Mall kiosk** at 1:10, 1:16 or 1:18. Use **Body mounting** in 3D assembly or Body designer to configure clips, magnets or Velcro and export fitted supports.
 
 ## Open the [live workbench](https://vansonleung.github.io/rc_car_design/)
 
-The GitHub Pages edition runs all six labs in the browser. It calculates steering locally and stores saved profiles and imported STLs in this browser's IndexedDB. Use **Export → Download full car profile** for a backup or to transfer a design to the local app. Clearing site data removes saved designs. The two example profiles are included in both editions.
+The GitHub Pages edition runs in the browser. It calculates steering locally and stores saved profiles and imported STLs in this browser's IndexedDB. Use **Export → Download full car profile** for a backup or to transfer a design to the local app. Clearing site data removes saved designs. The two example profiles are included in both editions.
 
 ## Launch locally
 
@@ -12,18 +14,22 @@ Run `./run.sh` from this folder or choose **Terminal → Run Task → RC: Launch
 
 On a fresh checkout, the first launch uses uv, Python 3.12 and npm (tested with Node 24) to install the locked dependencies and build the browser app. That step needs internet access. Subsequent launches use the installed files offline. Run `./run.sh --build` after changing the browser code or `./run.sh --setup` to refresh dependencies. Set `RC_PORT` to use a different port.
 
-## Try all six labs
+## Try all eight labs
 
-1. In **Steering**, compare the Drift profile’s A and B layouts.
-2. In **Servo**, sweep the horn and look for blocked commands.
-3. In **Motor & throttle**, change gearing and inspect no-load wheel speed.
-4. In **3D assembly**, place a battery or imported STL, move the steering and export a fit strip.
-5. In **Body designer**, shape the shell, reduce opacity and check the arches.
-6. In **Testing**, review the bench warnings, drive the skidpad or slalom and export telemetry.
+1. In **Parts designer**, select a part and choose a texture in **Appearance**. Use **Studio → PNG** to save a render.
+2. In **Steering**, compare the Drift profile’s A and B layouts.
+3. In **Suspension**, cycle travel or turn the suspension switch off to compare a rigid chassis. Switch to RL or RR to configure the rear drive.
+4. In **Servo**, sweep the horn and look for blocked commands.
+5. In **Motor & throttle**, try a tilted motor, compare the **Mounted drive** and **Gear diagram** views, and inspect no-load speed.
+6. In **3D assembly**, place a battery or imported STL, move the steering and export a fit strip.
+7. In **Body designer**, shape the shell, reduce opacity and check the arches.
+8. In **Testing**, review the bench warnings, drive the skidpad or slalom and export telemetry.
 
 Save a copy under a new name. The example car and printable fit samples have yet to be validated on physical hardware.
 
 ## Try the drift layouts
+
+The Drift example has [front wheel interference](docs/LABS.md#front-wheel-interference) even when the tyres clear the rails. In **Suspension → FL**, use **Show clashes** and check both steering limits before planning a print.
 
 The app opens [Drift](profiles/Drift.json) at +12 mm with a travel range of ±20 mm. Move the rack to +20 mm and switch between A and B. The left wheel turns farther in A (69.66° versus 63.71°). The right wheel turns farther in B (67.53° versus 62.45°). **Left − right** gives the signed difference in wheel headings. Zero means the wheels are parallel. These are illustrative dimensions for exploring steering geometry.
 
@@ -79,7 +85,7 @@ npm --prefix web run build
 npm --prefix web test
 ```
 
-The browser test uses installed Chrome, a temporary profiles folder and port 18741. It blocks external browser requests and exercises rack dragging, comparison, collision and invalid states, CSV export, print rendering, mobile width, saving, reopening and external edit conflicts. It also checks all six tabs, STL mesh closure and winding, saved part placement, body export limits and driving telemetry.
+The browser test uses installed Chrome, a temporary profiles folder and port 18741. It blocks external browser requests and exercises rack dragging, comparison, collision and invalid states, CSV export, print rendering, mobile width, saving, reopening and external edit conflicts. It also checks all eight tabs, shared definitions, subassemblies, mirrored and independent suspension edits, saved part placement, body export limits and driving telemetry. The mechanics tests check all 28 default STL solids for closure and winding. They verify wishbone lengths, spindle alignment, gear placement, twin-motor clearance and differential speeds.
 
 
 ## GitHub Pages build
