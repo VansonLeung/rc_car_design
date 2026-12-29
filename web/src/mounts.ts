@@ -482,7 +482,7 @@ export function makeKit(lab: LabProps): Kit {
   if (unit !== 1) for (const p of kit.pieces) p.geo.scale(unit, unit, unit);
   return kit;
 }
-export function supportSTL(piece: Piece) {
+export function supportSTL(piece: Pick<Piece, "geo">) {
   const geo = piece.geo.clone().center();
   geo.computeBoundingBox();
   geo.translate(0, 0, -geo.boundingBox!.min.z);

@@ -21,8 +21,8 @@ On a fresh checkout, the first launch uses uv, Python 3.12 and npm (tested with 
 3. In **Suspension**, cycle travel or turn the suspension switch off to compare a rigid chassis. Switch to RL or RR to configure the rear drive.
 4. In **Servo**, sweep the horn and look for blocked commands.
 5. In **Motor & throttle**, choose **Mounted drive** and move the throttle through zero. **Motor cutaway** shows the rotor and shaft turning inside the stationary housing.
-6. In **3D assembly**, place a battery or imported STL, move the steering and export a fit strip.
-7. In **Body designer**, shape the shell, reduce opacity and check the arches.
+6. In **3D assembly**, select a battery or imported STL and use **Rulers** to read its installed length, width and height. Move the steering and export a fit strip.
+7. In **Body designer**, watch the shell rulers as you change its shape. Reduce opacity to check the arches. On Formula 1 cars, compare [three body styles](docs/PLATFORMS.md#formula-bodies), adjust the rear cover and export separate wings and panels.
 8. In **Testing**, choose one of [six race circuits](docs/LABS.md#choose-a-track), the skidpad or slalom. Keep the automatic track size or set a fixed footprint for comparisons. On a mall kiosk car, choose **Onboard camera** to try [first-person driving](docs/LABS.md#drive-from-the-onboard-camera).
 
 Save a copy under a new name. The example car and printable fit samples have yet to be validated on physical hardware.

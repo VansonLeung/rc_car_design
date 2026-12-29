@@ -9,7 +9,7 @@ All five families have 1:10, 1:16, 1:18 and 1:24 versions. The Hiace also has 1:
 | Family | Length × shell width × height | Wheelbase | Design |
 | --- | --- | --- | --- |
 | RC drift car | 373 × 198 × 114 | 257 | Low coupe, wide steering range, locked rear spool |
-| Formula 1 | 550 × 134 × 95 | 360 | Tapered nose, sidepods, exposed wheels, 198 mm across tyres |
+| Formula 1 | 497.6 × 134 × 103 | 360 | Formula Compact with open cockpit, 198 mm across tyres |
 | Rover Defender 110 | 475.8 × 200.8 × 197 | 302.2 | Raised floor, long travel, upright cabin, rear spare in preview |
 | KMB double-decker | 1200 × 255 × 440 | 560 + 150 | Two window bands, rear drive and passive third axle |
 | Toyota Hiace van | 469.5 × 169.5 × 198 | 257 | Short nose, tall squared roof, van glazing |
@@ -17,6 +17,26 @@ All five families have 1:10, 1:16, 1:18 and 1:24 versions. The Hiace also has 1:
 The shells are original simplified RC shapes. The drift and racing platforms are design studies. The other starting envelopes use the [Defender 110 dimensions](https://www.landrover.com/content/dam/lrdx/pdfs/no/brochures/Defender.pdf#page=29), [Hong Kong Enviro500 dimensions](https://www.alexander-dennis.com/site-content/uploads/2023/06/Enviro500-Hong-Kong-2023-07.pdf#page=2) and [Toyota Hiace specification](https://content.toyota.com.ph/uploads/vehicles/32/001_32_1684321034326_000.pdf#page=2). The Defender uses the folded-mirror width as an envelope. The 12 m bus uses the 5.6 m drive wheelbase, 1.5 m tag spacing and 2.4 m front overhang. Driving tests use the distance to the powered axle and omit tag axle forces. All templates use the workbench's electric rear-drive model.
 
 Both steering setups start with a centred rack. Setup B uses a longer arm and a corresponding tie rod. The 1:48 and 1:64 vans start with fixed wheel supports and longitudinal motors. Suspension can be enabled later. Running mass, friction, drive force and springs are starting estimates. Replace these with measurements before comparing physical tests.
+
+## Formula bodies
+
+Select **Formula 1** in the template picker, then choose a **Formula body**. Standard cars start with Compact. Mall kiosk cars start with Kiosk. The body style only changes the shell and trim. Choose **Mall kiosk** separately for the camera, ESC, wiring and rigid chassis. The three bodies work with all four standard scales and all three kiosk scales.
+
+| Body | 1:16 length | Front / rear overhang | Rise above cockpit datum | Features |
+| --- | ---: | ---: | ---: | --- |
+| Compact | 311 mm | 47 / 39 mm | 5 mm | Short nose and tapered sidepods |
+| GP | 327.5 mm | 56.25 / 46.25 mm | 3.125 mm | Slim nose and wider wings |
+| Kiosk | 311 mm | 47 / 39 mm | 7.5 mm | Higher engine cover and thicker wing plates |
+
+All three keep the 225 mm wheelbase at 1:16. Changing style in **Body designer** reapplies the two overhangs and rear cowl rise. Saved profiles with a single overhang keep their length. Use **Restore Formula dimensions** to apply the current style’s proportions. A zero rear overhang links it to the front. Set the livery accent and race number independently of the main paint.
+
+**Rear cowl rise** adjusts the engine cover without moving the cockpit camera or changing deck height. **Formula cover** reports the smallest sampled top, side or end margin for the motor cans, gears, output case, battery and kiosk electronics. If a part sticks out, check its position and increase the corresponding dimension. This check excludes wires, imported parts, trim and fasteners. The open underside and axle cutouts allow hardware to remain visible from below and through the wheel openings.
+
+### Printing the Formula body
+
+In **Body designer → Prototype parts**, choose **Body shell** for a one-piece skin. For separate panels, export **Centre body**, **Nose cone**, **Left sidepod** and **Right sidepod**. These share butt seams. Plan an adhesive joint or add your own fasteners and allowances for your printer.
+
+Export the wings, halo, airbox, floor panels and diffuser individually. Standard cars include a cockpit opening and separate tub. Camera cars use an open-front guard and a cradle above a cable slot. Dry-fit all parts, sweep the steering and suspension, and verify the lens view before bonding. The STLs are prototype geometry. The colour strips and race number appear only in the preview.
 
 ## Brushed motor defaults
 
@@ -68,7 +88,7 @@ The camera power selector chooses one source at a time. Both sources assume pack
 
 Switch **All wiring** to drive, camera or hidden in the preview. Open **Wiring schedule** to see the connections and download them as JSON. Colours identify the preview routes. Lengths follow the assembled curves, regardless of the explode slider. Add slack, connector allowances and strain relief when sizing a real harness. The bundle includes a separate wiring schedule in each kiosk folder. Only the car profile belongs in the profiles directory.
 
-The revised F1 shell raises the shoulders over the drive and steering, with openings for axle hardware and narrower sides by the front tyres. Regression tests compare the skin with the default installed part envelopes at neutral and both steering limits, including full bump and droop on sprung F1 templates. Camera feet, wings and other trim are preview details. Check your own components, cable bends and mounts before printing.
+The revised F1 shell raises the shoulders over the drive and steering, with openings for axle hardware and narrower sides by the front tyres. Regression tests compare the skin with the default installed part envelopes at neutral and both steering limits, including full bump and droop on sprung F1 templates. Check your own components, cable bends and mounts before printing.
 
 ## Batteries and motors
 
@@ -82,6 +102,6 @@ Brushless speed uses Kv. Brushed speed uses the editable no-load RPM divided by 
 
 ## Before printing
 
-In Body designer, open **Details** and select **Body shell** or **Deck** to export a binary STL in millimetres. Shells have open undersides and solid window surfaces. Paint, glass colours, lights, spoilers, racing wings, mirrors, spare wheel and other trim are preview details. For a JSON copy, use **Export → Download full car profile**. To use a bundled JSON profile locally, copy it under a unique name into the project's profiles folder and open it from the workbench.
+In Body designer, open **Details** and select **Body shell** or **Deck** to export a binary STL in millimetres. Shells have open undersides and solid window surfaces. Paint, glass colours, lights, spoilers, mirrors, spare wheel and other cosmetic trim are preview details. [Formula parts](#printing-the-formula-body) have individual STL options. For a JSON copy, use **Export → Download full car profile**. To use a bundled JSON profile locally, copy it under a unique name into the project's profiles folder and open it from the workbench.
 
 Check wheel clearance at steering lock, through suspension travel and against the shell. The steering contact check covers selected front links and wheel surfaces. It does not check every solid in the assembly. Measure wall thickness, hardware availability and the printer's usable volume before slicing. The 1:10 bus shell is 1.2 m long and may need sectioning. The smallest vans have nominal walls as thin as 0.6 mm and require a separate tolerance and fabrication review.

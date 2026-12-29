@@ -533,6 +533,13 @@ export function definition(lab: LabProps, key: string): Component {
   if (key === "shell" || key === "deck") {
     if (key === "shell") {
       if (lab.v.kiosk) values.kiosk = 1;
+      if (lab.v.bodyStyle === "Formula 1") {
+        values.formulaIndex = specs.formulaStyle.enum.indexOf(
+          lab.v.formulaStyle,
+        );
+        values.formulaTail = lab.v.formulaTail;
+        values.cowlRise = lab.v.cowlRise;
+      }
       values.frontKind = mountMethods.indexOf(lab.v.frontMount);
       values.rearKind = mountMethods.indexOf(lab.v.rearMount);
       values.squareMagnet = Number(lab.v.magnetShape === "square");

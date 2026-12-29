@@ -375,3 +375,49 @@
   object-fit: cover;
   border-radius: 3px;
 }
+
+.rulerOverlay,
+.rulerReadout {
+  position: absolute;
+  pointer-events: none;
+  font: 12px var(--mono);
+}
+.rulerOverlay {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rulerOverlay path {
+  filter: drop-shadow(0 1px 1px #061019);
+}
+.rulerReadout {
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: 98%;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  color: #c5d1dd;
+  background: #0b141ef2;
+  border: 1px solid #445465;
+  border-radius: 6px;
+}
+.rulerReadout b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.rulerReadout ~ .sceneHint {
+  display: none;
+}
+@media (max-width: 560px) {
+  .rulerReadout {
+    gap: 3px 7px;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+}

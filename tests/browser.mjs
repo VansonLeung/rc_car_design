@@ -339,6 +339,18 @@ try {
   assert.equal(await height.inputValue(), "6.625");
   await click("−0.5 mm");
   await click("Body designer");
+  await check(".rulerReadout", "Shell");
+  await click("Top");
+  await p.locator('.rulerOverlay [data-axis="L"]').waitFor();
+  await p
+    .locator('.rulerOverlay [data-axis="H"]')
+    .waitFor({ state: "detached" });
+  await check(".rulerReadout", "H 102.00");
+  await click("Rulers");
+  assert.equal(await p.locator(".rulerReadout").count(), 0);
+  await click("Rulers");
+  await check(".rulerReadout", "W 198.00");
+  await click("Orbit");
   await p.locator(".chassisHeight > summary").click();
   assert.equal(await height.inputValue(), "6.125");
   const linked = p.getByLabel("Link front and rear");
@@ -478,7 +490,11 @@ try {
   });
   await click("Centre on deck");
   assert.equal(await field("Part y").inputValue(), "-130");
+  await check(".rulerReadout", "L 12.00");
+  await check(".rulerReadout", "W 52.00");
   await field("Part yaw").fill("35");
+  await check(".rulerReadout", "L 39.66");
+  await check(".rulerReadout", "W 49.48");
   await p.getByLabel("Import STL").setInputFiles({
     name: "broken.stl",
     mimeType: "model/stl",
@@ -494,12 +510,15 @@ try {
   await check("output[aria-label='Motor direction']", "Reverse");
   await click("Stop motor");
   await field("Shell opacity").fill("0");
+  await p.locator(".rulerReadout").waitFor({ state: "detached" });
   assert.equal(await grip("Shell opacity slider").inputValue(), "0");
   await field("Shell opacity").fill("100");
   await field("Overhang").fill("30");
   assert.ok(await p.getByRole("button", { name: "Export STL" }).isDisabled());
   await field("Overhang").fill("58");
   await field("Roof height").fill("122");
+  await check(".rulerReadout", "L 376.00");
+  await check(".rulerReadout", "H 110.00");
   await click("Paint #228d80");
   await click("Parts designer");
   const choosePart = async (name) => {
@@ -513,6 +532,7 @@ try {
   };
   assert.equal(await field("Horn radius").inputValue(), "22");
   await field("Horn radius").fill("23");
+  await check(".rulerReadout", "Part");
   await field("Link holes").fill("3");
   await click("Duplicate");
   await field("Horn radius").fill("29");
@@ -533,6 +553,7 @@ try {
   await field("Rotation").fill("45");
   await field("Relief").fill("23");
   await click("Studio");
+  assert.equal(await p.locator(".rulerReadout").count(), 0);
   const rendered = await getFile("Save render PNG");
   assert.equal(rendered.toString("ascii", 1, 4), "PNG");
   assert.ok(rendered.length > 10000);
@@ -570,6 +591,7 @@ try {
     .locator(".treeList .partChoice")
     .filter({ hasText: "Long horn" })
     .click();
+  await check(".rulerReadout", "Selection");
   const subtree = await getFile("Subassembly JSON");
   assert.equal(JSON.parse(subtree).nodes.length, 2);
   assert.equal(JSON.parse(subtree).nodes[1].displacement, 15);
@@ -938,6 +960,37 @@ try {
     assert.ok(!(await suspension.isChecked()));
     await click("Body designer");
     checkSolid(family + " kiosk shell", await getFile("Export STL"));
+    if (family === "Formula 1") {
+      const shape = p.getByLabel("Formula body", { exact: true });
+      assert.equal(await shape.inputValue(), "Kiosk");
+      await check(".rulerReadout", "L 276.44");
+      await check(".rulerReadout", "H 55.00");
+      await shape.selectOption("GP");
+      await check(".metrics", "291.11");
+      await check(".rulerReadout", "L 291.11");
+      await shape.selectOption("Compact");
+      await check(".metrics", "276.44");
+      await field("Rear cowl rise").fill("8");
+      await check(".rulerReadout", "H 56.33");
+      await field("Race number").fill("42");
+      await check(".formulaControls", "sampled margin");
+      const exported = JSON.parse(await getFile("Assembly record"));
+      assert.equal(exported.vehicle.cowlRise, 8);
+      assert.equal(exported.vehicle.raceNumber, 42);
+      assert.equal(exported.vehicle.formulaStyle, "Compact");
+      assert.ok(exported.vehicle.kiosk);
+      for (const part of [
+        "Centre body",
+        "Rear wing",
+        "Halo",
+        "Camera cradle",
+      ]) {
+        await p
+          .getByLabel("Printable part", { exact: true })
+          .selectOption(part);
+        checkSolid(part, await getFile("Export STL"));
+      }
+    }
   }
   for (const [name, data] of meshes) checkSolid(name, data);
 

@@ -5,6 +5,7 @@ import { definition, type Placement } from "./parts";
 import { positionPart } from "./placement";
 import { hardwareScale, rad, type LabProps } from "./vehicle";
 import { referenceVehicle, referenceLayout } from "./scaling";
+import { formulaVisuals } from "./formulaParts";
 import { skin } from "./skin";
 
 type Pose = { x: number; y: number; a: number };
@@ -249,6 +250,15 @@ function createView(renderer: T.WebGLRenderer, course: Course, lab: LabProps) {
   const car = new T.Group();
   shell.position.y = lab.v.wheelbase / 2000;
   car.add(shell);
+  if (lab.v.bodyStyle === "Formula 1") {
+    for (const { geo, color } of formulaVisuals(referenceVehicle(lab.v)))
+      shell.add(
+        new T.Mesh(
+          geo,
+          new T.MeshStandardMaterial({ color, side: T.DoubleSide }),
+        ),
+      );
+  }
   scene.add(car);
   return {
     draw({ lab, pose, mount }: View) {

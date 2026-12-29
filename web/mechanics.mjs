@@ -1,5 +1,13 @@
 import { createServer } from "vite";
-import { Mesh, Vector3, Box3, Triangle, PerspectiveCamera } from "three";
+import {
+  Mesh,
+  Vector3,
+  Box3,
+  Triangle,
+  PerspectiveCamera,
+  Group,
+  BoxGeometry,
+} from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -24,6 +32,30 @@ try {
   const { outputSpeeds } = await server.ssrLoadModule("/src/transmission.ts");
   const { bench, screwTipHeight } = await server.ssrLoadModule("/src/bench.ts");
   const { buildCar } = await server.ssrLoadModule("/src/CarScene.tsx");
+  const { measure } = await server.ssrLoadModule("/src/Rulers.tsx");
+  {
+    const root = new Group(),
+      assembly = new Group();
+    root.add(assembly, new Mesh(new BoxGeometry(100, 100, 100)));
+    const part = new Mesh(new BoxGeometry(4, 12, 6));
+    part.userData.highlighted = true;
+    const child = part.clone(),
+      hidden = part.clone();
+    child.position.x = 10;
+    hidden.position.x = 200;
+    hidden.visible = false;
+    assembly.add(part, child, hidden);
+    assembly.rotation.z = Math.PI / 2;
+    assembly.scale.z = 2;
+    root.updateMatrixWorld(true);
+    const selection = measure(root, "Selection");
+    const size = () => selection().getSize(new Vector3());
+    assert.ok(size().distanceTo(new Vector3(12, 14, 12)) < 1e-6);
+    child.position.x = 5;
+    root.updateMatrixWorld(true);
+    assert.ok(size().distanceTo(new Vector3(12, 9, 12)) < 1e-6);
+    assert.equal(measure(root, "Shell")(), null);
+  }
   const { browserSweep } = await server.ssrLoadModule(
     "/src/browserGeometry.ts",
   );
@@ -48,6 +80,14 @@ try {
   const { servo, specs } = await server.ssrLoadModule("/src/vehicle.ts");
   const { schedule, harness } = await server.ssrLoadModule("/src/kiosk.ts");
   const { makeKit, supportSTL } = await server.ssrLoadModule("/src/mounts.ts");
+  const { formulaFit } = await server.ssrLoadModule("/src/formulaFit.ts");
+  const {
+    options: formulaOptions,
+    printableFormula,
+    panels,
+  } = await server.ssrLoadModule("/src/formulaParts.ts");
+  const { bodyLength, formulaPreset } =
+    await server.ssrLoadModule("/src/formula.ts");
   const { step, start } = await server.ssrLoadModule("/src/TestingLab.tsx");
   const {
     courseFit,
@@ -394,12 +434,11 @@ try {
             { size } = extent(geo);
           if (key === "shell") {
             assert.ok(
-              Math.abs(size.y - (v.wheelbase + v.overhang * 2 + v.rearExtra)) <
-                0.01,
+              Math.abs(size.y - bodyLength(v)) < 0.01,
               name + " length",
             );
             assert.ok(
-              Math.abs(geo.boundingBox.max.z - v.roof) < 0.05,
+              Math.abs(geo.boundingBox.max.z - v.roof - v.cowlRise) < 0.05,
               name + " roof " + geo.boundingBox.max.z,
             );
           }
@@ -410,154 +449,216 @@ try {
         const { bump, droop } = profile.workshop.corners.FL;
         const travelCases =
           style === "Formula 1" && !kiosk ? [0, bump, -droop] : [0];
-        for (const height of travelCases)
-          for (const command of [0, -100, 100]) {
-            const { car, inspections } = buildCar(
-              {
-                lab: {
-                  ...model,
-                  command,
-                  travel: { FL: height, FR: height, RL: height, RR: height },
-                },
-                body: true,
-                opacity: 1,
-                hardware: true,
-                explode: 0,
-                selected: -1,
-              },
-              new Map(),
+        const bodies =
+          style === "Formula 1"
+            ? specs.formulaStyle.enum.map((f) => ({
+                ...v,
+                ...formulaPreset(f, scale),
+              }))
+            : [v];
+        for (const body of bodies) {
+          if (style === "Formula 1") {
+            const variant = { ...model, v: body };
+            assert.ok(formulaFit(variant).pass, name + " " + body.formulaStyle);
+            assert.ok(
+              !formulaFit({ ...variant, v: { ...body, motorL: 95 } }).pass,
             );
-            assert.equal(inspections.length, 2);
-            if (!command && !height) {
-              car.updateMatrixWorld(true);
-              const bottom = (part) => {
-                const mesh = car.children.find((o) => o.userData.part === part);
-                return new Box3().setFromObject(mesh).min.z;
-              };
-              assert.ok(Math.abs(bottom("deck") - v.clearance) < 1e-5, name);
+            assert.ok(
+              !formulaFit({
+                ...variant,
+                v: { ...body, gearClock: 90, motorD: 65 },
+              }).pass,
+            );
+            if (kiosk)
               assert.ok(
-                Math.abs(bottom("screw") - screwTipHeight(model)) < 1e-5,
-                name,
+                !formulaFit({ ...variant, v: { ...body, escX: 97 } }).pass,
               );
+            if (scale === 16 && body.formulaStyle !== "GP")
+              assert.equal(bodyLength(body), 311);
+            const shell = geometry(definition(variant, "shell"));
+            const total = extent(shell).volume;
+            let pieces = 0;
+            for (const part of ["Body shell", ...formulaOptions(body)]) {
+              const geo =
+                part === "Body shell" ? shell : printableFormula(variant, part);
+              if (panels.includes(part)) pieces += extent(geo).volume;
+              checkSolid(
+                name + " " + body.formulaStyle + " " + part,
+                Buffer.from(supportSTL({ geo })),
+              );
+              geo.dispose();
             }
-            for (const c of inspections) {
-              assert.ok(!c.problem, name + " " + c.problem);
-              assert.deepEqual(
-                c.contacts,
-                [],
-                name + " " + command + " " + c.corner,
-              );
-            }
-            if (style === "Formula 1" || kiosk) {
-              car.updateMatrixWorld(true);
-              const skin = car.children.find(
-                (o) => o.userData.part === "shell" && Array.isArray(o.material),
-              );
-              const geo = skin.geometry;
-              const triangles = [];
-              for (
-                let i = 0;
-                i < (geo.index?.count ?? geo.attributes.position.count);
-                i += 3
-              ) {
-                const vertex = (j) =>
-                  new Vector3()
-                    .fromBufferAttribute(
-                      geo.attributes.position,
-                      geo.index ? geo.index.getX(j) : j,
-                    )
-                    .applyMatrix4(skin.matrixWorld);
-                triangles.push(
-                  new Triangle(vertex(i), vertex(i + 1), vertex(i + 2)),
-                );
-              }
-              // Test in each part's local frame so turned wheels don't acquire
-              // huge axis-aligned bounds. Use individual rings for bent tubes.
-              const bounds = triangles.map((t) =>
-                new Box3().setFromPoints([t.a, t.b, t.c]),
-              );
-              car.traverse((o) => {
-                const key = o.userData.part;
-                if (!o.isMesh || ["shell", "camera"].includes(key)) return;
-                if (
-                  command &&
-                  ![
-                    "tyre",
-                    "knuckle",
-                    "arm",
-                    "tie",
-                    "rack",
-                    "link",
-                    "horn",
-                  ].includes(key)
-                )
-                  return;
-                const geo = o.geometry;
-                geo.computeBoundingBox();
-                const world = geo.boundingBox
-                  .clone()
-                  .applyMatrix4(o.matrixWorld);
-                const inv = o.matrixWorld.clone().invert();
-                const local = triangles
-                  .filter((_, i) => world.intersectsBox(bounds[i]))
-                  .map(
-                    (t) =>
-                      new Triangle(
-                        ...[t.a, t.b, t.c].map((p) =>
-                          p.clone().applyMatrix4(inv),
-                        ),
-                      ),
-                  );
-                if (!local.some((t) => geo.boundingBox.intersectsTriangle(t)))
-                  return;
-                if (geo.type === "TubeGeometry") {
-                  const n = geo.parameters.radialSegments + 1,
-                    points = geo.attributes.position;
-                  for (let i = 0; i < points.count - n; i += n) {
-                    const box = new Box3();
-                    for (let j = 0; j < 2 * n; j++)
-                      box.expandByPoint(
-                        new Vector3().fromBufferAttribute(points, i + j),
-                      );
-                    assert.ok(
-                      !local.some((t) => box.intersectsTriangle(t)),
-                      name + " shell / " + (o.userData.harness ?? key),
-                    );
-                  }
-                } else
-                  assert.fail(
-                    name +
-                      " shell / " +
-                      key +
-                      " at " +
-                      command +
-                      "% · travel " +
-                      height +
-                      " mm · " +
-                      world.min.toArray().join(","),
-                  );
-              });
-            }
-            let wheels = 0;
-            car.traverse((obj) => {
-              if (obj.isMesh) {
-                if (
-                  obj.userData.part === "tyre" &&
-                  obj.geometry.userData.primary
-                )
-                  wheels++;
-                assert.ok(
-                  obj.geometry
-                    .getAttribute("position")
-                    .array.every(Number.isFinite),
-                  name + " " + obj.userData.part,
-                );
-                obj.geometry.dispose();
-                for (const m of [obj.material].flat()) m.dispose();
-              }
-            });
-            assert.equal(wheels, style === "KMB" ? 6 : 4, name);
+            assert.ok(
+              Math.abs(pieces - total) < total * 0.0001,
+              name + " panel volume",
+            );
           }
+          for (const height of travelCases)
+            for (const command of [0, -100, 100]) {
+              const { car, inspections } = buildCar(
+                {
+                  lab: {
+                    ...model,
+                    v: body,
+                    command,
+                    travel: { FL: height, FR: height, RL: height, RR: height },
+                  },
+                  body: true,
+                  opacity: 1,
+                  hardware: true,
+                  explode: 0,
+                  selected: -1,
+                },
+                new Map(),
+              );
+              assert.equal(inspections.length, 2);
+              if (!command && !height) {
+                car.updateMatrixWorld(true);
+                const bottom = (part) => {
+                  const mesh = car.children.find(
+                    (o) => o.userData.part === part,
+                  );
+                  return new Box3().setFromObject(mesh).min.z;
+                };
+                assert.ok(Math.abs(bottom("deck") - v.clearance) < 1e-5, name);
+                assert.ok(
+                  Math.abs(bottom("screw") - screwTipHeight(model)) < 1e-5,
+                  name,
+                );
+              }
+              for (const c of inspections) {
+                assert.ok(!c.problem, name + " " + c.problem);
+                assert.deepEqual(
+                  c.contacts,
+                  [],
+                  name + " " + command + " " + c.corner,
+                );
+              }
+              if (style === "Formula 1" || kiosk) {
+                car.updateMatrixWorld(true);
+                const skin = car.children.find(
+                  (o) =>
+                    o.userData.part === "shell" && Array.isArray(o.material),
+                );
+                const geo = skin.geometry;
+                const shellSize = measure(car, "Shell")().getSize(
+                  new Vector3(),
+                );
+                assert.ok(
+                  Math.abs(shellSize.y - bodyLength(body)) < 0.01,
+                  name + " shell ruler",
+                );
+                assert.ok(
+                  Math.abs(
+                    shellSize.z - (body.roof + body.cowlRise - body.sill),
+                  ) < 0.05,
+                  name + " height ruler " + shellSize.z,
+                );
+                const triangles = [];
+                for (
+                  let i = 0;
+                  i < (geo.index?.count ?? geo.attributes.position.count);
+                  i += 3
+                ) {
+                  const vertex = (j) =>
+                    new Vector3()
+                      .fromBufferAttribute(
+                        geo.attributes.position,
+                        geo.index ? geo.index.getX(j) : j,
+                      )
+                      .applyMatrix4(skin.matrixWorld);
+                  triangles.push(
+                    new Triangle(vertex(i), vertex(i + 1), vertex(i + 2)),
+                  );
+                }
+                // Test in each part's local frame so turned wheels don't acquire
+                // huge axis-aligned bounds. Use individual rings for bent tubes.
+                const bounds = triangles.map((t) =>
+                  new Box3().setFromPoints([t.a, t.b, t.c]),
+                );
+                car.traverse((o) => {
+                  const key = o.userData.part;
+                  if (!o.isMesh || ["shell", "camera"].includes(key)) return;
+                  if (
+                    command &&
+                    ![
+                      "tyre",
+                      "knuckle",
+                      "arm",
+                      "tie",
+                      "rack",
+                      "link",
+                      "horn",
+                    ].includes(key)
+                  )
+                    return;
+                  const geo = o.geometry;
+                  geo.computeBoundingBox();
+                  const world = geo.boundingBox
+                    .clone()
+                    .applyMatrix4(o.matrixWorld);
+                  const inv = o.matrixWorld.clone().invert();
+                  const local = triangles
+                    .filter((_, i) => world.intersectsBox(bounds[i]))
+                    .map(
+                      (t) =>
+                        new Triangle(
+                          ...[t.a, t.b, t.c].map((p) =>
+                            p.clone().applyMatrix4(inv),
+                          ),
+                        ),
+                    );
+                  if (!local.some((t) => geo.boundingBox.intersectsTriangle(t)))
+                    return;
+                  if (geo.type === "TubeGeometry") {
+                    const n = geo.parameters.radialSegments + 1,
+                      points = geo.attributes.position;
+                    for (let i = 0; i < points.count - n; i += n) {
+                      const box = new Box3();
+                      for (let j = 0; j < 2 * n; j++)
+                        box.expandByPoint(
+                          new Vector3().fromBufferAttribute(points, i + j),
+                        );
+                      assert.ok(
+                        !local.some((t) => box.intersectsTriangle(t)),
+                        name + " shell / " + (o.userData.harness ?? key),
+                      );
+                    }
+                  } else
+                    assert.fail(
+                      name +
+                        " shell / " +
+                        key +
+                        " at " +
+                        command +
+                        "% · travel " +
+                        height +
+                        " mm · " +
+                        world.min.toArray().join(","),
+                    );
+                });
+              }
+              let wheels = 0;
+              car.traverse((obj) => {
+                if (obj.isMesh) {
+                  if (
+                    obj.userData.part === "tyre" &&
+                    obj.geometry.userData.primary
+                  )
+                    wheels++;
+                  assert.ok(
+                    obj.geometry
+                      .getAttribute("position")
+                      .array.every(Number.isFinite),
+                    name + " " + obj.userData.part,
+                  );
+                  obj.geometry.dispose();
+                  for (const m of [obj.material].flat()) m.dispose();
+                }
+              });
+              assert.equal(wheels, style === "KMB" ? 6 : 4, name);
+            }
+        }
       }
   assert.equal(profiles.length, 29);
   for (const motorCode of specs.motorCode.enum) {
@@ -963,7 +1064,7 @@ try {
   assert.ok(span(defaults));
   assert.equal(span({ ...defaults, gearPlane: 80 }), false);
   console.log(
-    "Checked 29 platforms, 8 courses, lap timing, 14 brushed motors, all " +
+    "Checked 29 platforms, 21 Formula body variants, 8 courses, lap timing, 14 brushed motors, all " +
       builtIns.length +
       " default STL solids, suspension and spindle alignment, front wheel interference, gear placement and differential speeds.",
   );

@@ -673,6 +673,43 @@
           "title": "Bodystyle",
           "type": "string"
         },
+        "formulaStyle": {
+          "default": "Compact",
+          "enum": [
+            "Compact",
+            "GP",
+            "Kiosk"
+          ],
+          "title": "Formulastyle",
+          "type": "string"
+        },
+        "formulaTail": {
+          "default": 0,
+          "maximum": 330,
+          "minimum": 0,
+          "title": "Rear overhang",
+          "type": "number"
+        },
+        "cowlRise": {
+          "default": 0,
+          "maximum": 80,
+          "minimum": 0,
+          "title": "Rear cowl rise",
+          "type": "number"
+        },
+        "raceNumber": {
+          "default": 7,
+          "maximum": 99,
+          "minimum": 0,
+          "title": "Race number",
+          "type": "integer"
+        },
+        "formulaAccent": {
+          "default": "#f0f4fa",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "title": "Formulaaccent",
+          "type": "string"
+        },
         "kiosk": {
           "default": false,
           "title": "Kiosk",

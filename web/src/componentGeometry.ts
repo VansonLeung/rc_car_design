@@ -2,6 +2,7 @@ import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { bar, deck, plate, shell, imported } from "./fabrication";
 import type { Component } from "./parts";
+import { validFormula } from "./formula";
 import { referencePart } from "./scaling";
 import { download, mountMethods, specs, rad, type Vehicle } from "./vehicle";
 import type { Layout, Point } from "./model";
@@ -84,6 +85,7 @@ export function geometry(p: Component): T.BufferGeometry {
     rearMount: mountMethods[q.rearKind] ?? "none",
     magnetShape: q.squareMagnet ? "square" : "round",
     magnetTarget: q.doubleMagnet ? "magnet" : "steel",
+    formulaStyle: specs.formulaStyle.enum[q.formulaIndex] ?? "Compact",
     bodyStyle: specs.bodyStyle.enum[q.styleIndex] ?? "Drift",
   } as unknown as Vehicle;
   if (t === "deck") return deck(vehicle);
@@ -96,7 +98,7 @@ export function geometry(p: Component): T.BufferGeometry {
           (q.tagGap > 2 * q.arch &&
             q.tagGap + q.arch + 2 * q.wall < q.overhang + q.rearExtra)) &&
         (vehicle.bodyStyle === "Formula 1"
-          ? q.roof > q.sill + 10
+          ? validFormula(vehicle, 1)
           : q.roof > q.diameter / 2 + q.arch + 11),
       "Check the arch radius, overhang, sill and roof.",
     );

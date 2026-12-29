@@ -17,6 +17,8 @@ export type Param = Exclude<
   | "mount"
   | "differential"
   | "bodyStyle"
+  | "formulaStyle"
+  | "formulaAccent"
   | "modelScale"
   | "motorCode"
   | "batteryType"
@@ -70,6 +72,8 @@ export const mountExtras = [
 export type MountMethod = (typeof mountMethods)[number];
 export type Vehicle = Record<Param, number> & {
   rearClearance: number | null;
+  formulaStyle: (typeof specs.formulaStyle.enum)[number];
+  formulaAccent: string;
   bodyStyle: import("./presets").Style;
   modelScale: 10 | 16 | 18 | 24 | 32 | 48 | 64;
   motorCode: (typeof specs.motorCode.enum)[number];

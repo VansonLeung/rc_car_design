@@ -1,6 +1,12 @@
+import {
+  options as formulaOptions,
+  printableFormula,
+  type FormulaPart,
+} from "./formulaParts";
+import { bodyLength, validFormula, formulaPreset } from "./formula";
 import { MountControls } from "./MountControls";
 import { ChassisHeight } from "./ChassisHeight";
-import { makeKit } from "./mounts";
+import { makeKit, supportSTL } from "./mounts";
 import { PlatformButton, PowerPresets } from "./PresetControls";
 import { RearDrive } from "./RearDrive";
 import { useMemo, useState } from "react";
@@ -22,6 +28,8 @@ import {
 } from "./LabControls";
 import { bench } from "./bench";
 import {
+  type Param,
+  specs,
   deckCentre,
   hardwareScale,
   download,
@@ -248,7 +256,9 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
     [shellOpacity, setShellOpacity] = useState(100),
     [selected, select] = useState(0),
     [hardware, showParts] = useState(true);
-  const [which, choose] = useState<Printable>(body ? "Body shell" : "Deck");
+  const [which, choose] = useState<Printable | FormulaPart>(
+    body ? "Body shell" : "Deck",
+  );
   const [status, note] = useState("");
   const { v, g, change } = lab,
     s = servo(v, g, lab.command, lab.rows),
@@ -262,16 +272,17 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
         Math.round(Math.abs(motor.rpm)).toLocaleString() +
         " rpm";
   const mounts = useMemo(() => makeKit(lab), [v, g, lab.workshop]);
-  const issues = useMemo(
-    () => bench(lab).filter((c) => !c.pass),
-    [v, g, lab.rows, lab.workshop],
-  );
+  const checks = useMemo(() => bench(lab), [v, g, lab.rows, lab.workshop]);
+  const issues = checks.filter((c) => !c.pass);
+  const cover = checks.find((c) => c.label === "Formula cover");
+  const formula = v.bodyStyle === "Formula 1";
+  const formulaPart = formulaOptions(v).find((n) => n === which);
   const bodyValid =
     v.arch + 2 * v.wall < v.overhang &&
     v.arch * 2 < v.wheelbase &&
     v.sill < g.diameter / 2 &&
     (v.bodyStyle === "Formula 1"
-      ? v.roof > v.sill + 10 * hardwareScale(v)
+      ? validFormula(v, hardwareScale(v))
       : v.roof > g.diameter / 2 + v.arch + 11 * hardwareScale(v)) &&
     (!v.tagGap ||
       (v.tagGap > 2 * v.arch &&
@@ -282,12 +293,24 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
         lab={lab}
         title={body ? "Body designer" : "Chassis assembly"}
         resetFields={
-          body ? [] : ["clearance", "rearClearance", "frontSlot", "rearSlot"]
+          body
+            ? formula
+              ? ["formulaStyle", "formulaAccent"]
+              : []
+            : ["clearance", "rearClearance", "frontSlot", "rearSlot"]
         }
         groups={
           body
             ? [
                 ["Body envelope", ["bodyW", "roof", "cabin", "overhang"]],
+                ...(formula
+                  ? [
+                      [
+                        "Formula dimensions",
+                        ["formulaTail", "cowlRise", "raceNumber"],
+                      ] as [string, Param[]],
+                    ]
+                  : []),
                 ["Wheel arches & print", ["arch", "sill", "wall"]],
                 [
                   "Platform",
@@ -309,6 +332,65 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
         }
       >
         <PlatformButton lab={lab} />
+        {body && formula && (
+          <div className="presetControls formulaControls">
+            <label>
+              Formula body
+              <select
+                aria-label="Formula body"
+                value={v.formulaStyle}
+                onChange={(e) =>
+                  change(
+                    formulaPreset(
+                      e.target.value as typeof v.formulaStyle,
+                      v.modelScale,
+                    ),
+                  )
+                }
+              >
+                {specs.formulaStyle.enum.map((f) => (
+                  <option value={f} key={f}>
+                    Formula {f}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              {v.formulaStyle === "GP"
+                ? "Long nose and wide wings."
+                : v.formulaStyle === "Kiosk"
+                  ? "Thicker wing plates and a higher engine cover."
+                  : "Short nose and tapered sidepods."}{" "}
+              Switching styles resets both overhangs and cowl rise. Electronics
+              stay in place.
+            </small>
+            <button
+              onClick={() =>
+                change(formulaPreset(v.formulaStyle, v.modelScale))
+              }
+            >
+              Restore Formula dimensions
+            </button>
+            <label className="row">
+              Livery accent{" "}
+              <input
+                type="color"
+                aria-label="Livery accent"
+                value={v.formulaAccent}
+                onChange={(e) => change({ formulaAccent: e.target.value })}
+              />
+            </label>
+            {cover && (
+              <small className={cover.pass ? "mint" : "warning"}>
+                {cover.info}
+              </small>
+            )}
+            <small>
+              Rear cover · {+(v.roof + v.cowlRise).toFixed(2)} mm high. Set rear
+              overhang to zero to match the front.
+            </small>
+          </div>
+        )}
         <ChassisHeight lab={lab} expanded={!body} />
         <MountControls
           lab={lab}
@@ -351,7 +433,14 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
             <PowerPresets lab={lab} />
             <AssemblyTree lab={lab} view={view} change={updateView} />
             <RearDrive lab={lab} />
-            <Parts lab={lab} index={selected} select={select} />
+            <Parts
+              lab={lab}
+              index={selected}
+              select={(i) => {
+                select(i);
+                updateView(initialInspection);
+              }}
+            />
           </>
         )}
       </Controls>
@@ -366,6 +455,7 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
           <div className="sceneBox">
             <CarScene
               lab={lab}
+              measure={body ? "Shell" : "Selection"}
               focus={view.focus}
               solo={view.solo}
               hide={view.hidden}
@@ -490,11 +580,7 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
               items={
                 body
                   ? [
-                      [
-                        "Length",
-                        v.wheelbase + 2 * v.overhang + v.rearExtra,
-                        "mm",
-                      ],
+                      ["Length", bodyLength(v), "mm"],
                       ["Width", v.bodyW, "mm"],
                       ["Wall", v.wall, "mm"],
                     ]
@@ -505,15 +591,23 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
                     ]
               }
             />
+            {cover && !cover.pass && (
+              <div className="errorBox" role="alert">
+                {cover.info}. Check the cowl rise, body width and component
+                positions.
+              </div>
+            )}
             {s.error && (
               <div className="errorBox">
                 <TriangleAlert />
                 {s.error} · Assembly preview only
               </div>
             )}
-            {(body || which === "Body shell") && !bodyValid && (
+            {(body || which === "Body shell" || formulaPart) && !bodyValid && (
               <div className="errorBox">
-                Leave the wheel arches inside the bumpers and below the roof.
+                {formula
+                  ? "Check both overhangs, sidepod width, roof height and shell thickness."
+                  : "Leave the wheel arches inside the bumpers and below the roof."}
                 Keep the sill below axle height.
               </div>
             )}
@@ -530,26 +624,47 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
             <select
               aria-label="Printable part"
               value={which}
-              onChange={(e) => choose(e.target.value as Printable)}
+              onChange={(e) => choose(e.target.value as typeof which)}
             >
               {printOptions.map((k) => (
                 <option key={k}>{k}</option>
               ))}
+              {formula && (
+                <optgroup label="Formula parts">
+                  {formulaOptions(v).map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
             <button
               className="primary"
-              disabled={which === "Body shell" && !bodyValid}
+              disabled={
+                (which === "Body shell" || formulaPart !== undefined) &&
+                !bodyValid
+              }
               onClick={() => {
                 try {
                   if (which === "Fit strip") exportFitStrip(v);
-                  else {
+                  else if (formulaPart) {
+                    const geo = printableFormula(lab, formulaPart);
+                    try {
+                      download(
+                        which + ".stl",
+                        supportSTL({ geo }),
+                        "model/stl",
+                      );
+                    } finally {
+                      geo.dispose();
+                    }
+                  } else {
                     const key = {
                       "Servo horn": "horn",
                       "Tie rod": "tie",
                       Deck: "deck",
                       "Drag link": "link",
                       "Body shell": "shell",
-                    }[which];
+                    }[which as Exclude<Printable, "Fit strip">];
                     exportComponent(definition(lab, key));
                   }
                   note(which + " exported in mm.");
@@ -585,11 +700,13 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
           </div>
           {status && <p role="status">{status}</p>}
           <p>
-            {which === "Body shell"
-              ? "The shell has an open underside and solid window panels. Trim, spoiler, lighting and paint stay in the preview."
-              : which === "Fit strip"
-                ? "Five bores from −0.2 to +0.2 mm around the chosen mount hole diameter, in 0.1 mm steps."
-                : "The deck includes four mounting holes. Bars have plain bores for bench fitting. Check actual fasteners, servo spline and bearing interfaces before use."}
+            {formula && (which === "Body shell" || formulaPart !== undefined)
+              ? "Choose the complete shell or assemble the centre body, nose and two sidepods at their matching seams. Wings, halo, intake, floor and diffuser print separately. Plan adhesive joints or your own fasteners. Paint and numbers are preview details."
+              : which === "Body shell"
+                ? "The shell has an open underside and solid window panels. Trim, spoiler, lighting and paint stay in the preview."
+                : which === "Fit strip"
+                  ? "Five bores from −0.2 to +0.2 mm around the chosen mount hole diameter, in 0.1 mm steps."
+                  : "The deck includes four mounting holes. Bars have plain bores for bench fitting. Check actual fasteners, servo spline and bearing interfaces before use."}
           </p>
         </div>
         <FitChecks lab={lab} />

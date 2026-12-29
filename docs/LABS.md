@@ -39,6 +39,8 @@ In **Parts designer → Appearance**, choose **Carbon weave**, **Brushed metal**
 
 In **3D assembly**, click a component or open **Assembly tree**. Use **Isolate**, **Ghost others**, hide or **Edit in Parts Designer**. Installed families such as tyres are selected together. For example, select the knuckle and adjust its bearing seat. The bench checks compare that diameter with the bearing's outside diameter.
 
+**Rulers** starts on. It measures the visible highlighted parts together, including child placements, or the selected imported STL. Length follows Y, width follows X and height follows Z. Rotating a part or separating a group can change its overall dimensions. Orbiting the camera keeps the measurements fixed. In **Top**, **Side** and **Front**, the readout keeps all three values in millimetres even when one axis points into the screen. Open **Parts designer** to measure a single part in its original orientation. Toggle **Rulers** to hide the overlay. **Studio** hides it automatically.
+
 Added instances have individual transforms. **Add child** attaches another part in its parent's local coordinates. Try a bearing on a mounting plate. Adjust the position and joint offset, then move the plate. **Duplicate assembly** copies the branch with shared definitions. **Make independent copy** detaches only the selected placement's definition. **Subassembly JSON** saves the selected branch and its current dimensions for import into another profile. Reposition the imported root as needed.
 
 The quick **Import STL** in 3D assembly still supports standalone meshes. Use the Parts Designer import for editable inventory, repeated placements and grouping.
@@ -159,7 +161,11 @@ The two steering setups can yield different tie rods and wheel openings. The app
 
 ## 4. Shape the body
 
+**Rulers** measures the printable shell from its lowest to highest point and across its full length and width. Separate wings, trim, mounts and wheels are excluded. Adjust shell dimensions to see the readings update. Hide the shell or set opacity to zero to clear the readings.
+
 In **Body designer**, adjust the envelope, cabin position, wheel arches, sill and nominal wall thickness. Use a side view and reduce opacity to inspect clearances. The shell is a loft with an open underside. The wall setting offsets the inner sections, so sloped surfaces can be thinner. Windows are solid panels. Paint, trim, mirrors, lights and spoiler are visual details. Export is blocked if arch openings conflict with the roof, bumpers, axle height or each other.
+
+For **Formula 1**, choose [Compact, GP or Kiosk](PLATFORMS.md#formula-bodies) in **Body designer**. Adjust **Rear cowl rise** for the drivetrain and check **Formula cover** before exporting. The nose, sidepods, wings, halo and other Formula parts can be printed separately.
 
 ## 5. Test the car
 

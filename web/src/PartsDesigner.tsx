@@ -137,7 +137,16 @@ function readPart(p: Component) {
   const extra = [
     "unitScale",
     ...(["shell", "deck"].includes(p.template)
-      ? ["styleIndex", "tagGap", "rearExtra", "kiosk", ...mountExtras]
+      ? [
+          "styleIndex",
+          "tagGap",
+          "rearExtra",
+          "kiosk",
+          "formulaIndex",
+          "formulaTail",
+          "cowlRise",
+          ...mountExtras,
+        ]
       : []),
   ];
   if (
@@ -615,6 +624,7 @@ export default function PartsDesigner({ lab }: { lab: LabProps }) {
               opacity={1}
               selected={-1}
               explode={0}
+              measure="Part"
               preview={p}
               dimensioned={bounds}
             />

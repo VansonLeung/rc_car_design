@@ -55,6 +55,8 @@ const lengths = [
   "bodyW",
   "roof",
   "overhang",
+  "formulaTail",
+  "cowlRise",
   "rearExtra",
   "tagGap",
   "arch",
@@ -81,7 +83,9 @@ export function referencePart(p: Component, factor: number) {
       ...keys,
       "rearExtra",
       "tagGap",
-      ...(p.template === "shell" ? mountLengths : []),
+      ...(p.template === "shell"
+        ? [...mountLengths, "formulaTail", "cowlRise"]
+        : []),
     ],
     factor,
   );

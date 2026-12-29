@@ -1,3 +1,4 @@
+import { formulaPreset } from "./formula";
 import { defaults, specs, mountLengths, type Vehicle } from "./vehicle";
 import { corners, nominal } from "./suspension";
 import type { Layout, Profile } from "./model";
@@ -98,7 +99,7 @@ export const platforms = {
   "Formula 1": {
     name: "Formula 1",
     paint: "#df292d",
-    dims: [550, 134, 95, 360, 166, 72, 32, 86, 1.35, 1.4],
+    dims: [497.6, 134, 95, 360, 166, 72, 32, 86, 1.35, 1.4],
   },
   Defender: {
     name: "Rover Defender 110",
@@ -191,6 +192,7 @@ export function platform(
     arch: mm(diameter / 2 + (offroad ? 17 : formula ? 20 : 12)),
     sill: mm(offroad ? 24 : bus ? 18 : formula ? 8 : 12),
     overhang: mm(bus ? 240 : (length - base) / 2),
+    ...(formula ? formulaPreset(kiosk ? "Kiosk" : "Compact", modelScale) : {}),
     rearExtra: bus ? mm(160) : 0,
     tagGap: bus ? mm(150) : 0,
     servoX: mm(-30),

@@ -1,3 +1,11 @@
+import { referenceVehicle } from "./scaling";
+import {
+  bodyLength,
+  tail,
+  formulaSection,
+  wingSpan,
+  rearWingSpan,
+} from "./formula";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, Pause, Play, RotateCcw } from "lucide-react";
 import { Controls, Slider, Metrics, VehicleField } from "./LabControls";
@@ -6,6 +14,7 @@ import {
   clamp,
   defaults,
   drive,
+  hardwareScale,
   servo,
   rad,
   download,
@@ -144,7 +153,7 @@ function draw(
   const w = ctx.canvas.width,
     h = ctx.canvas.height,
     scale = course.scale,
-    length = (v.wheelbase + v.overhang * 2 + v.rearExtra) / 1000,
+    length = bodyLength(v) / 1000,
     zoom =
       Math.min(w / 16, h / 10) /
       (follow ? clamp(length * 0.8, scale / 8, scale / 2) : scale);
@@ -236,14 +245,50 @@ function draw(
       );
       ctx.restore();
     }
-  ctx.globalAlpha = 0.86;
-  ctx.fillStyle = v.paint;
-  ctx.fillRect(-length / 2 - v.rearExtra / 2000, -width / 2, length, width);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#293d50";
-  ctx.fillRect(-length * 0.29, -width * 0.4, length * 0.51, width * 0.8);
-  ctx.fillStyle = v.paint;
-  ctx.fillRect(-length * 0.14, -width * 0.37, length * 0.19, width * 0.74);
+  if (v.bodyStyle === "Formula 1") {
+    ctx.save();
+    const ref = referenceVehicle(v),
+      factor = hardwareScale(v) / 1000;
+    ctx.scale(factor, factor);
+    ctx.translate(ref.wheelbase / 2, 0);
+    ctx.fillStyle = v.paint;
+    ctx.beginPath();
+    for (const sign of [-1, 1])
+      for (let j = 0; j <= 60; j++) {
+        const y =
+          ref.overhang - (bodyLength(ref) * (sign === 1 ? j : 60 - j)) / 60;
+        ctx.lineTo(y, sign * formulaSection(ref, y).width);
+      }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#10161e";
+    ctx.beginPath();
+    ctx.ellipse((-ref.wheelbase * v.cabin) / 100, 0, 29, 19, 0, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = v.formulaAccent;
+    ctx.fillRect(ref.overhang - 16, -wingSpan(ref) / 2, 16, wingSpan(ref));
+    ctx.fillRect(
+      -ref.wheelbase - tail(ref),
+      -rearWingSpan(ref) / 2,
+      22,
+      rearWingSpan(ref),
+    );
+    ctx.restore();
+  } else {
+    ctx.globalAlpha = 0.86;
+    ctx.fillStyle = v.paint;
+    ctx.fillRect(
+      -length / 2 - (tail(v) - v.overhang) / 2000,
+      -width / 2,
+      length,
+      width,
+    );
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#293d50";
+    ctx.fillRect(-length * 0.29, -width * 0.4, length * 0.51, width * 0.8);
+    ctx.fillStyle = v.paint;
+    ctx.fillRect(-length * 0.14, -width * 0.37, length * 0.19, width * 0.74);
+  }
   ctx.strokeStyle = "#f2f6ff";
   ctx.translate(length * 0.54, 0);
   ctx.scale(follow ? length * 2 : scale, follow ? length * 2 : scale);

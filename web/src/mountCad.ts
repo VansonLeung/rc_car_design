@@ -78,6 +78,10 @@ function toolsFor(pool: Manifold[]) {
     g.computeVertexNormals();
     return g;
   }
+  const hull = (...items: Manifold[]) => own(M.hull(items));
+  const intersect = (a: Manifold, b: Manifold) => own(a.intersect(b));
+  const scale = (s: Manifold, x: number, y: number, z: number) =>
+    own(s.scale([x, y, z]));
   const union = (...items: Manifold[]) => own(M.union(items));
   const cut = (s: Manifold, ...items: Manifold[]) =>
     own(M.difference([s, ...items]));
@@ -95,5 +99,18 @@ function toolsFor(pool: Manifold[]) {
       }),
     );
   }
-  return { shoe, fromSkin, box, cylinder, geometry, rotate, shift, cut, union };
+  return {
+    hull,
+    intersect,
+    scale,
+    shoe,
+    fromSkin,
+    box,
+    cylinder,
+    geometry,
+    rotate,
+    shift,
+    cut,
+    union,
+  };
 }

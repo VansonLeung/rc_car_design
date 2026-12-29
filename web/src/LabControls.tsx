@@ -8,6 +8,7 @@ const units: Partial<Record<Param, string>> = {
   frontStation: "%",
   rearStation: "%",
   padTilt: "°",
+  raceNumber: "",
   cameraPitch: "°",
   cameraYaw: "°",
   cameraRoll: "°",
@@ -114,7 +115,11 @@ export function VehicleField({
   const spec = specs[k];
   return (
     <Slider
-      label={spec.title}
+      label={
+        v.bodyStyle === "Formula 1" && k === "overhang"
+          ? "Front overhang"
+          : spec.title
+      }
       min={spec.minimum}
       max={spec.maximum}
       step={

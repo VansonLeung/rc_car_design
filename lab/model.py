@@ -51,6 +51,11 @@ class ImportedPart(Model):
 class Vehicle(Model):
     # The browser builds its controls from this schema. Dimensions use mm.
     bodyStyle: Literal["Drift", "Formula 1", "Defender", "KMB", "Hiace"] = "Drift"
+    formulaStyle: Literal["Compact", "GP", "Kiosk"] = "Compact"
+    formulaTail: float = Field(0, ge=0, le=330, title="Rear overhang")
+    cowlRise: float = Field(0, ge=0, le=80, title="Rear cowl rise")
+    raceNumber: int = Field(7, ge=0, le=99, title="Race number")
+    formulaAccent: str = Field("#f0f4fa", pattern=r"^#[0-9a-fA-F]{6}$")
     kiosk: bool = False
     frontMount: Literal["none", "clips", "magnets", "velcro"] = "none"
     rearMount: Literal["none", "clips", "magnets", "velcro"] = "none"

@@ -1,3 +1,6 @@
+import { Rulers, measure, type Measure, type RulerHandle } from "./Rulers";
+import { formulaVisuals } from "./formulaParts";
+import { tail } from "./formula";
 import { harness, type WiringView } from "./kiosk";
 import * as T from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -49,6 +52,7 @@ type SceneOptions = {
   pick?: (id: string) => void;
   preview?: Component;
   dimensioned?: boolean;
+  measure?: Measure;
   axleView?: "F" | "R";
   wheelsOff?: boolean;
   hubView?: Corner;
@@ -1275,8 +1279,9 @@ export function buildCar(
       const size = v.cameraSize,
         camY = (-L * v.cabin) / 100,
         base = v.roof + 2 * e + rise;
-      for (const sign of [-1, 1])
-        box(3, size, 5, sign * (size / 2 - 1), camY, base + 1.5, carbon);
+      if (v.bodyStyle !== "Formula 1" || !body || !opacity)
+        for (const sign of [-1, 1])
+          box(3, size, 5, sign * (size / 2 - 1), camY, base + 1.5, carbon);
       box(size, size, size, 0, camY, base + 4 + size / 2, 0x253342);
       for (const [radius, depth, offset, color] of [
         [0.38, 0.28, 0.64, dark],
@@ -1345,7 +1350,7 @@ export function buildCar(
     if (!geo) return;
     const m = part(
       geo,
-      i === selected ? 0xffbe67 : 0x8993dd,
+      !focus && i === selected ? 0xffbe67 : 0x8993dd,
       a.x,
       a.y,
       a.z + e,
@@ -1378,29 +1383,18 @@ export function buildCar(
     for (const m of mats) m.side = T.DoubleSide;
     const skin = new T.Mesh(shell(g, v), mats);
     skin.userData.part = tag;
+    skin.userData.printableSkin = true;
     skin.position.z = e * 2 + rise;
     car.add(skin);
     const front = v.overhang,
-      rear = -L - front - v.rearExtra,
+      rear = -L - tail(v),
       sw = v.bodyW,
       bl = e * 2 + rise;
     if (v.bodyStyle === "Formula 1") {
-      for (const sign of [-1, 1]) {
-        box(4, 34, 17, sign * 90, front - 14, v.sill + 8 + bl, carbon);
-        box(3, 30, 38, sign * 49, rear + 18, v.roof - 17 + bl, v.paint);
-        box(
-          4,
-          12,
-          v.roof * 0.65,
-          sign * 22,
-          rear + 19,
-          v.roof * 0.57 + bl,
-          carbon,
-        );
+      for (const { geo, color } of formulaVisuals(v)) {
+        const trim = part(geo, color, 0, 0, bl);
+        trim.material.side = T.DoubleSide;
       }
-      box(178, 30, 5, 0, front - 14, v.sill + 3 + bl, carbon);
-      box(100, 26, 6, 0, rear + 18, v.roof - 6 + bl, carbon);
-      box(82, 20, 9, 0, rear + 19, v.roof - 19 + bl, v.paint);
     } else if (v.bodyStyle !== "Drift") {
       const bus = v.bodyStyle === "KMB",
         defender = v.bodyStyle === "Defender";
@@ -1575,7 +1569,7 @@ export function buildCar(
   }
   car.updateMatrixWorld();
   const hidden = new Set(hide),
-    highlighted = new Set([focus]);
+    highlighted = new Set(focus ? [focus] : []);
   for (const p of lab.workshop.placements)
     if (p.parent && highlighted.has(p.parent)) highlighted.add(p.id);
   for (const p of lab.workshop.placements)
@@ -1585,6 +1579,8 @@ export function buildCar(
     const key = obj.userData.part,
       instance = lab.workshop.placements.find((p) => p.id === key);
     const style = lab.workshop.library[instance?.part ?? key];
+    obj.userData.highlighted =
+      highlighted.has(key) || (!focus && key === "import-" + selected);
     if (hidden.has(key) || (solo && !highlighted.has(key))) obj.visible = false;
     if (wheelsOff && key === "tyre") obj.visible = false;
     if (axleView && obj !== deckMesh) {
@@ -1718,8 +1714,13 @@ export function CarScene(options: SceneOptions) {
   const [view, setView] = useState<CameraView>("Orbit");
   const [cutaway, setCutaway] = useState(true);
   const [studio, setStudio] = useState(false);
+  const [rulers, setRulers] = useState(true);
+  const rulerRef = useRef<RulerHandle>(null);
+  const rulerTarget = !studio && rulers ? options.measure : undefined;
+  const measured = useRef<ReturnType<typeof measure> | null>(null);
   const [fallback, setFallback] = useState(false);
-  const { wheelbase: L, overhang, bodyW, roof, rearExtra } = options.lab.v;
+  const { wheelbase: L, overhang, bodyW, roof } = options.lab.v;
+  const rearExtra = tail(options.lab.v) - overhang;
   const size = useRef({ L, overhang, bodyW, roof, rearExtra });
   size.current = { L, overhang, bodyW, roof, rearExtra };
   useLayoutEffect(() => {
@@ -1741,7 +1742,10 @@ export function CarScene(options: SceneOptions) {
     }
     container.appendChild(renderer.domElement);
     const orbit = new OrbitControls(camera, renderer.domElement);
-    const render = () => renderer.render(scene, camera);
+    const render = () => {
+      renderer.render(scene, camera);
+      rulerRef.current?.draw(camera, measured.current?.() ?? null);
+    };
     orbit.addEventListener("change", render);
     const pointer = new T.Vector2();
     const down = (ev: PointerEvent) => pointer.set(ev.clientX, ev.clientY);
@@ -1815,6 +1819,7 @@ export function CarScene(options: SceneOptions) {
           ? (span * 1.84) / Math.min(1, camera.aspect * 0.95)
           : span * 1.97 +
             (v === "Front" ? length : v === "Top" ? roof : bodyW) * 0.5;
+      if (latest.current.measure === "Shell") distance *= 1.09;
       if (axle)
         distance =
           (Math.max(
@@ -2006,6 +2011,7 @@ export function CarScene(options: SceneOptions) {
     }
     surfaces.prune();
     scene.add(obj);
+    measured.current = rulerTarget ? measure(obj, rulerTarget) : null;
     if (
       options.solo ||
       (options.preview &&
@@ -2014,6 +2020,7 @@ export function CarScene(options: SceneOptions) {
       setup.current!.reset(view);
     else render();
     return () => {
+      measured.current = null;
       advanceDrive.current = undefined;
       scene.remove(obj);
       release(obj);
@@ -2045,6 +2052,7 @@ export function CarScene(options: SceneOptions) {
     options.wheelsOff,
     options.preview,
     options.dimensioned,
+    rulerTarget,
   ]);
   useEffect(() => {
     const throttle = options.lab.throttle;
@@ -2108,6 +2116,15 @@ export function CarScene(options: SceneOptions) {
         >
           <Scan />
         </button>
+        {options.measure && !studio && (
+          <button
+            aria-pressed={rulers}
+            title="Length (Y), width (X) and height (Z) in mm"
+            onClick={() => setRulers(!rulers)}
+          >
+            Rulers
+          </button>
+        )}
         {options.animateDrive && options.hardware && (
           <button aria-pressed={cutaway} onClick={() => setCutaway(!cutaway)}>
             Motor cutaway
@@ -2131,6 +2148,7 @@ export function CarScene(options: SceneOptions) {
       </div>
       <div className="sceneViewport">
         <div className="scene" ref={mount} />
+        {rulerTarget && <Rulers ref={rulerRef} target={rulerTarget} />}
         {!studio && (
           <div className="sceneHint">
             <Move3D /> Drag to orbit · Scroll to zoom · Right drag to pan{" "}

@@ -1,3 +1,4 @@
+import { formulaSection, tail } from "./formula";
 import * as T from "three";
 import type { Vehicle } from "./vehicle";
 import type { Layout } from "./model";
@@ -8,7 +9,7 @@ export function skin(g: Layout, v: Vehicle) {
   const w = v.bodyW / 2,
     L = v.wheelbase,
     t = v.wall;
-  const start = -L - v.overhang - (v.rearExtra || 0),
+  const start = -L - tail(v),
     end = v.overhang;
   const positions: number[] = [],
     indices: number[] = [],
@@ -19,13 +20,17 @@ export function skin(g: Layout, v: Vehicle) {
     formula = v.bodyStyle === "Formula 1";
   const axles = v.tagGap ? [0, -L, -L - v.tagGap] : [0, -L];
   const cuts = new Set([start, end, ...axles]);
-  const slot = v.kiosk && (formula || v.bodyStyle === "Drift");
+  const cockpit = formula && !v.kiosk;
+  const slot = formula || (v.kiosk && v.bodyStyle === "Drift");
+  const halfSlot = cockpit ? Math.min(24, L * 0.07) : 4;
   const cameraY = (-L * v.cabin) / 100;
+  if (formula) for (const f of [0.83, 0.9, 1]) cuts.add(-L * f);
   if (slot) {
-    cuts.add(cameraY - 4);
-    cuts.add(cameraY + 4);
+    cuts.add(cameraY - halfSlot);
+    cuts.add(cameraY + halfSlot);
   }
-  const count = bus ? 15 : slot ? 11 : 9,
+  const count = bus ? 15 : formula ? 13 : slot ? 11 : 9,
+    slotEdge = (count - 3) / 2,
     stride = count * 2;
   const unit = (n: number) => Math.min(1, Math.max(0, n));
   const windscreen = defender
@@ -125,49 +130,7 @@ export function skin(g: Layout, v: Vehicle) {
       ];
     }
     if (formula) {
-      const u = -y / L;
-      // Lift the sill across the axle carriers. Keep the full-width
-      // shoulders until past the steering rails and the rear gearbox.
-      const axle = unit((65 - distance) / 28);
-      const pod = unit((u - 0.13) / 0.15) * unit((0.87 - u) / 0.16);
-      const engine = unit((u - 0.69) / 0.14);
-      const cockpit = unit((0.18 - pitch(y)) / 0.11);
-      const tip = unit((bumper - 0.55) / 0.45);
-      const frontAxle = unit((57 - Math.abs(y)) / 16);
-      const side =
-        w *
-          ((v.kiosk ? 0.97 : 0.855) +
-            (v.kiosk ? 0.03 : 0.145) * pod -
-            0.55 * tip -
-            (v.kiosk ? 0.39 : 0.275) * frontAxle) -
-        inset;
-      const opening =
-        v.sill +
-        Math.min(
-          v.kiosk ? 46 : 59,
-          (v.roof - v.sill) * (v.kiosk ? 0.54 : 0.68),
-        ) *
-          axle *
-          (1 - tip);
-      const crown = Math.max(
-        cockpit,
-        0.67 + 0.22 * Math.max(v.kiosk ? 0 : axle, engine),
-      );
-      const top = v.sill + (v.roof - v.sill) * (crown * (1 - tip) + 0.18 * tip);
-      const belt = Math.min(
-        top - 6,
-        Math.max(
-          opening + 14,
-          v.sill + (v.roof - v.sill) * (0.5 + 0.19 * engine),
-        ),
-      );
-      const neck = Math.min(side * 0.94, 25 + 13 * engine + 12 * axle - inset);
-      const left = [
-        [-side + 1, opening],
-        [-side, belt - inset],
-        [-neck, belt + 3 - inset],
-        [-neck * 0.86, top - 2 - inset],
-      ];
+      const { top, left } = formulaSection(v, y, inset);
       path = [
         ...left,
         [0, top - inset],
@@ -178,12 +141,12 @@ export function skin(g: Layout, v: Vehicle) {
       ];
     }
     if (slot) {
-      // Split the crown along the two edges of the 10 × 8 mm cable opening.
-      const [x, z] = path[3],
-        centre = path[4];
-      const half = Math.min(5, Math.abs(x) * 0.65);
+      // Split the crown at the cockpit rim or the camera cable slot.
+      const [x, z] = path[slotEdge - 1],
+        centre = path[slotEdge];
+      const half = Math.min(cockpit ? 14 : 5, Math.abs(x) * 0.78);
       const lip = centre[1] + ((z - centre[1]) * half) / Math.abs(x) + 0.03;
-      path.splice(4, 1, [-half, lip], centre, [half, lip]);
+      path.splice(slotEdge, 1, [-half, lip], centre, [half, lip]);
     }
     const base = positions.length / 3;
     for (const [x, z] of path)
@@ -231,14 +194,22 @@ export function skin(g: Layout, v: Vehicle) {
               panel > 0.04 &&
               (panel * 4) % 1 > 0.07) ||
             (edge >= 2 && mid < windscreen && mid > windscreen - rake);
-        if (formula) glass = edge >= 2 && h < 0.068;
-        if (slot && Math.abs(mid - cameraY) < 4) {
-          if (k === 4) quad(a - stride, a, b, b - stride, 2);
-          if (k === 6) quad(a - stride, b - stride, b, a, 2);
-          if (k === 4 || k === 5) {
-            if (Math.abs(ys[i - 1] - cameraY + 4) < 0.001)
+        if (formula) {
+          const u = -mid / L;
+          glass =
+            (edge >= 3 && h < 0.078) ||
+            (edge === 2 && u > 0.18 && u < 0.25) ||
+            (edge === 1 && (u < 0.22 || u > 0.77)) ||
+            edge === 0;
+        }
+        if (slot && Math.abs(mid - cameraY) < halfSlot) {
+          if (k === slotEdge) quad(a - stride, a, b, b - stride, 2);
+          if (k === slotEdge + 2) quad(a - stride, b - stride, b, a, 2);
+          if (k === slotEdge || k === slotEdge + 1) {
+            if (Math.abs(ys[i - 1] - cameraY + halfSlot) < 0.001)
               quad(a - stride, b - stride, b - stride + 1, a - stride + 1, 2);
-            if (Math.abs(y - cameraY - 4) < 0.001) quad(a, a + 1, b + 1, b, 2);
+            if (Math.abs(y - cameraY - halfSlot) < 0.001)
+              quad(a, a + 1, b + 1, b, 2);
             continue;
           }
         }

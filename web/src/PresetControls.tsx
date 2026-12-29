@@ -1,3 +1,4 @@
+import { bodyLength, formulaPreset } from "./formula";
 import { useState } from "react";
 import { ChevronDown, LayoutTemplate } from "lucide-react";
 import {
@@ -34,8 +35,11 @@ export function TemplatePicker({
   const [style, setStyle] = useState<Style>(initial.bodyStyle);
   const [size, setSize] = useState(initial.modelScale);
   const [kiosk, setKiosk] = useState(initial.kiosk);
+  const [formula, setFormula] = useState<Vehicle["formulaStyle"]>();
   const profile = platform(style, size, kiosk),
     v = profile.vehicle!;
+  if (style === "Formula 1" && formula)
+    Object.assign(v, formulaPreset(formula, size));
   return (
     <div className="templatePicker">
       <div className="families">
@@ -45,6 +49,7 @@ export function TemplatePicker({
             aria-pressed={s === style}
             onClick={() => {
               setStyle(s);
+              setFormula(undefined);
               setKiosk(false);
               if (!scales(s).includes(size)) setSize(10);
             }}
@@ -102,6 +107,24 @@ export function TemplatePicker({
           </button>
         </div>
       )}
+      {style === "Formula 1" && (
+        <label>
+          Formula body{" "}
+          <select
+            aria-label="Formula body"
+            value={v.formulaStyle}
+            onChange={(e) =>
+              setFormula(e.target.value as Vehicle["formulaStyle"])
+            }
+          >
+            {specs.formulaStyle.enum.map((f) => (
+              <option value={f} key={f}>
+                Formula {f}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <strong>Scale</strong>
       <div className="scaleChoices">
         {scales(style).map((n) => (
@@ -120,8 +143,8 @@ export function TemplatePicker({
           {platforms[style].name} · 1:{size}
         </b>
         <span>
-          Shell · {+(v.wheelbase + v.overhang * 2 + v.rearExtra).toFixed(2)} ×{" "}
-          {v.bodyW} × {v.roof} mm
+          Shell · {+bodyLength(v).toFixed(2)} × {v.bodyW} ×{" "}
+          {+(v.roof + v.cowlRise).toFixed(2)} mm
         </span>
         <span>
           Wheelbase · {v.wheelbase}

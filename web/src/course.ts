@@ -1,3 +1,4 @@
+import { bodyLength } from "./formula";
 import { drive, rad, servo, type LabProps } from "./vehicle";
 
 // Layouts use a 16 × 10 drawing. Multiply by course.scale to get metres.
@@ -186,7 +187,7 @@ export function courseFit(lab: LabProps, name: string) {
   const { v, g, workshop, rows } = lab;
   const circuit = circuits[name];
   const radius = circuit ? Math.min(...circuit.bends.map((b) => b[2])) : 1.5;
-  const length = (v.wheelbase + 2 * v.overhang + v.rearExtra) / 1000;
+  const length = bodyLength(v) / 1000;
   const width =
     Math.max(v.bodyW, v.track + g.width, 2 * (g.pivot + g.offset) + g.width) /
     1000;

@@ -1,3 +1,4 @@
+import { formulaFit } from "./formulaFit";
 import { definition } from "./parts";
 import { corners, config, linkage } from "./suspension";
 import { bracket } from "./brackets";
@@ -25,6 +26,7 @@ export function screwTipHeight(lab: LabProps) {
 export function bench(lab: LabProps) {
   const { v, g, rows, workshop } = lab;
   const checks = checkFit(v, g, rows, workshop);
+  if (v.bodyStyle === "Formula 1") checks.push(formulaFit(lab));
   const scale = hardwareScale(v);
   const blocked: string[] = [];
   const dim = (k: string) => definition(lab, k).values;
