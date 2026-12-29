@@ -1,3 +1,4 @@
+import { contour, rangeAt } from "./outline";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { deckPose, hardwareScale, type LabProps } from "./vehicle";
@@ -13,13 +14,16 @@ export function bracket({ v, g }: LabProps, corner: Corner) {
   const unit = hardwareScale(v);
   const pose = deckPose(v);
   const y = front ? 0 : -v.wheelbase + 16 * unit;
+  const [lo, hi] = rangeAt(contour(v), y);
+  const width =
+    v.chassis && hi > lo ? Math.max(4 * unit, 2 * Math.min(-lo, hi)) : v.deck;
   const rail = front
     ? sign * ((sign < 0 ? g.leftX : g.rightX) + g.railWidth / 2)
-    : v.deck * 0.36;
+    : width * 0.36;
   const hub = front ? g.pivot : v.track / 2 - 8 * unit;
   const inner = rail - (front ? g.railWidth / 2 : 3 * unit);
   // The sliding plate must clear the outer edge of its supporting beam.
-  const edge = front ? rail + g.railWidth / 2 : v.deck * 0.45;
+  const edge = front ? rail + g.railWidth / 2 : width * 0.45;
   const face = Math.max(inner + 5 * unit, edge + unit, hub - 22 * unit);
   const depth = 3 * unit;
   const half = 9 * unit,

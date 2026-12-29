@@ -48,7 +48,39 @@ class ImportedPart(Model):
     scale: float = Field(gt=0, le=100)
 
 
+class Chassis(Model):
+    shape: Literal["Rectangle", "Trapezium", "Reverse trapezium", "Octagon", "Diamond", "Narrow waist", "Formula", "Custom"]
+    points: list[Annotated[list[Position], Field(min_length=2, max_length=2)]] = Field(default_factory=list, max_length=128)
+    front: Length
+    rear: Length
+    waist: Length
+    symmetric: bool = True
+    fixed: bool = False
+    finish: Literal["Sharp", "Chamfer", "Round"] = "Sharp"
+    corner: float = Field(2, ge=0, le=100)
+    mode: Literal["Independent", "Follow chassis", "Adaptive fit"] = "Adaptive fit"
+    side: float = Field(2, ge=0, le=50)
+    top: float = Field(3, ge=0, le=50)
+    tyre: float = Field(3, ge=0, le=50)
+    cable: float = Field(3, ge=0, le=50)
+    edge: float = Field(1, ge=0, le=20)
+    smooth: float = Field(6, ge=0, le=100)
+    build: Literal["Solid plate", "Ribbed", "Perimeter", "Ladder", "Bathtub", "Modular", "Double deck"] = "Solid plate"
+    rib: float = Field(3, ge=0.1, le=30)
+    height: float = Field(5, ge=0.1, le=150)
+    bosses: bool = False
+    bedX: Length = 220
+    bedY: Length = 220
+
+    @model_validator(mode="after")
+    def polygon(self):
+        if self.shape == "Custom" and len(self.points) < 3:
+            raise ValueError("A polygon needs at least three vertices")
+        return self
+
+
 class Vehicle(Model):
+    chassis: Chassis | None = None
     # The browser builds its controls from this schema. Dimensions use mm.
     bodyStyle: Literal["Drift", "Formula 1", "Defender", "KMB", "Hiace"] = "Drift"
     formulaStyle: Literal["Compact", "GP", "Kiosk"] = "Compact"
@@ -200,6 +232,8 @@ Template = Literal[
 
 
 class Component(Model):
+    chassis: Chassis | None = None
+    packages: list[Annotated[list[float], Field(min_length=5, max_length=5)]] | None = Field(None, max_length=32)
     template: Template
     name: str = Field(max_length=80)
     values: dict[Identifier, Position] = Field(default_factory=dict, max_length=48)

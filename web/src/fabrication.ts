@@ -1,3 +1,4 @@
+import { designedDeck } from "./chassisCad";
 import * as T from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
@@ -23,6 +24,13 @@ export function plate(
   });
 }
 export function deck(v: Vehicle, axle?: "F" | "R") {
+  if (v.chassis) {
+    try {
+      return designedDeck(v);
+    } catch {
+      /* Keep assembly visible if a saved polygon is invalid. */
+    }
+  }
   const w = v.deck / 2,
     l = v.wheelbase,
     slot = Math.min(w - 9, 27);

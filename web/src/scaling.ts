@@ -1,3 +1,4 @@
+import { scaleChassis } from "./outline";
 import type { LabProps, Vehicle } from "./vehicle";
 import type { Component } from "./parts";
 import type { Layout, Pose, Point, Wheel } from "./model";
@@ -90,7 +91,17 @@ export function referencePart(p: Component, factor: number) {
     factor,
   );
   delete values.unitScale;
-  return { ...p, values };
+  if (p.template === "shell" && p.chassis) {
+    values.deck *= factor;
+    values.clearance *= factor;
+    values.thickness *= factor;
+  }
+  return {
+    ...p,
+    values,
+    chassis: scaleChassis(p.chassis, factor),
+    packages: p.packages?.map((row) => row.map((v) => v * factor)),
+  };
 }
 export function referenceLayout(g: Layout, unit: number) {
   return resize(g, Object.keys(g), 1 / unit);
@@ -115,6 +126,7 @@ export function referencePose(p: Pose, unit: number): Pose {
 }
 export function referenceVehicle(v: Vehicle) {
   const car = resize(v, lengths, 1 / hardwareScale(v));
+  car.chassis = scaleChassis(v.chassis, 1 / hardwareScale(v));
   car.modelScale = 10;
   return car;
 }

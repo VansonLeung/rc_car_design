@@ -1,5 +1,6 @@
+import { withEquipment } from "./adaptive";
 import { coverHeight, formulaSection, tail } from "./formula";
-import { referenceVehicle } from "./scaling";
+import { referenceVehicle, referenceLayout } from "./scaling";
 import { deckPose, drive, hardwareScale, type LabProps } from "./vehicle";
 
 // Sample the inside of the cowl above each package. The underside and axle
@@ -7,7 +8,7 @@ import { deckPose, drive, hardwareScale, type LabProps } from "./vehicle";
 export function formulaFit(lab: LabProps) {
   const { v, g, workshop } = lab;
   const unit = hardwareScale(v),
-    ref = referenceVehicle(v);
+    ref = withEquipment(referenceVehicle(v), referenceLayout(g, unit));
   const power = drive(v, g, 0, workshop);
   const pose = deckPose(v);
   let gap = Infinity,

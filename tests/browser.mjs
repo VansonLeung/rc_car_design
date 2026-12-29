@@ -992,6 +992,49 @@ try {
       }
     }
   }
+  await click("Chassis designer");
+  const chassis = p.getByLabel("Chassis shape");
+  assert.equal(await chassis.inputValue(), "Standard");
+  await chassis.selectOption("Trapezium");
+  assert.equal(
+    await p.getByLabel("Shell adaptation").inputValue(),
+    "Adaptive fit",
+  );
+  await field("Front width").fill("52");
+  await check(".deckReport", "Solid centroid");
+  await click("Insert after");
+  assert.equal(await p.locator(".deckVertex").count(), 6);
+  await field("Vertex X").fill("24");
+  await click("Undo outline");
+  await click("Redo outline");
+  assert.equal(await field("Vertex X").inputValue(), "24");
+  await p.getByLabel("Corner treatment").selectOption("Round");
+  checkSolid("Custom deck", await getFile("Export deck STL"));
+  await click("Deck 3D");
+  await check(".rulerReadout", "Part");
+  await click("Shell fit");
+  await check(".rulerReadout", "Shell");
+  await click("Save");
+  await p.getByLabel("Profile name").fill("Polygon car");
+  await click("Save profile");
+  await check(".toast", "Polygon car");
+  await click("Open profile");
+  await click("Drift");
+  await click("Open profile");
+  await click("Polygon car");
+  assert.equal(await chassis.inputValue(), "Custom");
+  assert.equal(await p.locator(".deckVertex").count(), 6);
+  await click("Edit body");
+  checkSolid("Adaptive shell", await getFile("Export STL"));
+  await p.locator(".designConstraints summary").click();
+  await p.getByLabel("Shell adaptation").selectOption("Follow chassis");
+  await click("3D assembly");
+  await p.locator(".designConstraints summary").click();
+  assert.equal(
+    await p.getByLabel("Shell adaptation").inputValue(),
+    "Follow chassis",
+  );
+  checkSolid("Assembly deck", await getFile("Export STL"));
   for (const [name, data] of meshes) checkSolid(name, data);
 
   assert.equal(

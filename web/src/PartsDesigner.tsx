@@ -138,6 +138,9 @@ function readPart(p: Component) {
     "unitScale",
     ...(["shell", "deck"].includes(p.template)
       ? [
+          "deck",
+          "clearance",
+          "thickness",
           "styleIndex",
           "tagGap",
           "rearExtra",

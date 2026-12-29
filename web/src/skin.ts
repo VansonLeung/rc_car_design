@@ -1,3 +1,5 @@
+import { envelopeAt, withEquipment } from "./adaptive";
+import { contour } from "./outline";
 import { formulaSection, tail } from "./formula";
 import * as T from "three";
 import type { Vehicle } from "./vehicle";
@@ -6,6 +8,7 @@ import type { Layout } from "./model";
 // The inner skin ends one wall thickness short of each bumper. Joining the
 // lower edges and closing both ends leaves an open underside with a solid rim.
 export function skin(g: Layout, v: Vehicle) {
+  v = withEquipment(v, g);
   const w = v.bodyW / 2,
     L = v.wheelbase,
     t = v.wall;
@@ -20,6 +23,12 @@ export function skin(g: Layout, v: Vehicle) {
     formula = v.bodyStyle === "Formula 1";
   const axles = v.tagGap ? [0, -L, -L - v.tagGap] : [0, -L];
   const cuts = new Set([start, end, ...axles]);
+  if (v.chassis && v.chassis.mode !== "Independent") {
+    for (const [, y] of contour(v)) cuts.add(y);
+    for (const [, y, , l] of v.packages ?? [])
+      for (const sign of [-1, 1])
+        cuts.add(y + sign * (l / 2 + v.chassis.side + t));
+  }
   const cockpit = formula && !v.kiosk;
   const slot = formula || (v.kiosk && v.bodyStyle === "Drift");
   const halfSlot = cockpit ? Math.min(24, L * 0.07) : 4;
@@ -74,13 +83,14 @@ export function skin(g: Layout, v: Vehicle) {
     const bumper = Math.max(0, y, -L - y) / v.overhang;
     const hood =
       Math.max(g.diameter / 2 + v.arch + 7, v.sill + 12) - bumper ** 3 * 8;
-    const waist = Math.max(bottom + 6, hood);
+    const target = envelopeAt(v, y, w * (1 - 0.085 * bumper ** 5));
+    const waist = Math.max(bottom + 6, hood, target.belt);
     const slope = Math.min(
       1,
       Math.max(0, (0.397 - pitch(y)) / (aft ? 0.18 : 0.23)),
     );
     const roof = waist + 4 + Math.max(0, v.roof - waist - 4) * slope;
-    const width = w * (1 - 0.085 * bumper ** 5);
+    const width = target.width;
     const inset = inner ? t : 0;
     const a = width - inset,
       b = width * 0.92 - inset,
@@ -99,12 +109,17 @@ export function skin(g: Layout, v: Vehicle) {
     if (bus || van || defender) {
       const level = bus ? 1 : unit((windscreen - y) / rake);
       const belt = Math.max(
+        target.belt,
         bottom + 6,
         v.roof * (bus ? 0.31 : defender ? 0.61 : 0.54),
       );
       const top = belt + 5 + level * (v.roof - belt - 5);
       const side =
-        w * (1 - (bus ? 0.014 : 0.04) * Math.min(bumper, 1) ** 4) - inset;
+        envelopeAt(
+          v,
+          y,
+          w * (1 - (bus ? 0.014 : 0.04) * Math.min(bumper, 1) ** 4),
+        ).width - inset;
       const shoulder = side * (bus ? 0.995 : 0.97);
       const corner = side * (bus ? 0.955 : defender ? 0.84 : 0.89);
       const left = [

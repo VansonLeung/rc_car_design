@@ -24,6 +24,7 @@ import {
   Settings2,
   Layers3,
   Waypoints,
+  Pentagon,
   ChevronDown,
   SlidersHorizontal,
   Download,
@@ -56,6 +57,7 @@ import "./workshop.css";
 import "./workbench.css";
 const PartsDesigner = lazy(() => import("./PartsDesigner"));
 const SuspensionLab = lazy(() => import("./SuspensionLab"));
+const ChassisDesigner = lazy(() => import("./ChassisDesigner"));
 const labs = [
   ["Steering", Settings2],
   ["Servo", Orbit],
@@ -65,6 +67,7 @@ const labs = [
   ["Testing", Activity],
   ["Parts designer", Layers3],
   ["Suspension", Waypoints],
+  ["Chassis designer", Pentagon],
 ] as const;
 import { PlatformButton, TemplatePicker } from "./PresetControls";
 import { Assembly } from "./Assembly";
@@ -667,7 +670,7 @@ function Workbench({ initial }: { initial: FileData }) {
             </div>
           </nav>
           <div ref={labNav} className="labNav" aria-label="Workbench labs">
-            {[6, 0, 7, 1, 2, 3, 4, 5].map((i) => {
+            {[6, 0, 7, 1, 2, 8, 3, 4, 5].map((i) => {
               const [name, Icon] = labs[i];
               return (
                 <button
@@ -931,6 +934,8 @@ function Workbench({ initial }: { initial: FileData }) {
                       ?.part ?? part,
                 }}
               />
+            ) : tab === 8 ? (
+              <ChassisDesigner lab={shared} key={version} />
             ) : tab === 7 ? (
               <SuspensionLab lab={shared} />
             ) : tab === 1 ? (

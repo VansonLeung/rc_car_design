@@ -1,3 +1,4 @@
+import { envelopeAt } from "./adaptive";
 import type { Vehicle } from "./vehicle";
 
 // Old profiles use a common overhang at both ends. A non-zero Formula tail
@@ -56,9 +57,10 @@ export function formulaSection(v: Vehicle, y: number, inset = 0) {
   const frontWidth = snout * (1 - nose) + (reinforced ? 0.22 : 0.16) * nose;
   const rearWidth =
     1 - (1 - cheek) * waist - (v.kiosk ? 0.16 : 0.13) * rear - 0.35 * taper;
-  const width =
+  const styled =
     w *
     (frontWidth * (1 - pod) + pod * (rearWidth - (1 - cheek) * (1 - shoulder)));
+  const { width, belt: required } = envelopeAt(v, y, styled);
   const frontBridge =
     y > 0 ? 1 - ease((y - 14) / 51) : 1 - ease((-y - 37) / 28);
   const rearBridge = ease((d + 45) / 20) * (1 - ease((d - 16) / 25));
@@ -72,6 +74,7 @@ export function formulaSection(v: Vehicle, y: number, inset = 0) {
     0.73 + 0.27 * engine,
   );
   const top = Math.max(
+    required + 7,
     opening + 12,
     v.sill +
       (v.roof - v.sill) *
@@ -81,6 +84,7 @@ export function formulaSection(v: Vehicle, y: number, inset = 0) {
   const belt = Math.min(
     top - 6,
     Math.max(
+      required,
       opening + 12,
       v.sill + (v.roof - v.sill) * (0.52 + 0.2 * engine - 0.4 * taper),
     ),

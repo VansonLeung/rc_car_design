@@ -1,8 +1,226 @@
 {
   "$defs": {
+    "Chassis": {
+      "additionalProperties": false,
+      "properties": {
+        "shape": {
+          "enum": [
+            "Rectangle",
+            "Trapezium",
+            "Reverse trapezium",
+            "Octagon",
+            "Diamond",
+            "Narrow waist",
+            "Formula",
+            "Custom"
+          ],
+          "title": "Shape",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "items": {
+              "maximum": 2000,
+              "minimum": -2000,
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "maxItems": 128,
+          "title": "Points",
+          "type": "array"
+        },
+        "front": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Front",
+          "type": "number"
+        },
+        "rear": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Rear",
+          "type": "number"
+        },
+        "waist": {
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Waist",
+          "type": "number"
+        },
+        "symmetric": {
+          "default": true,
+          "title": "Symmetric",
+          "type": "boolean"
+        },
+        "fixed": {
+          "default": false,
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "finish": {
+          "default": "Sharp",
+          "enum": [
+            "Sharp",
+            "Chamfer",
+            "Round"
+          ],
+          "title": "Finish",
+          "type": "string"
+        },
+        "corner": {
+          "default": 2,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Corner",
+          "type": "number"
+        },
+        "mode": {
+          "default": "Adaptive fit",
+          "enum": [
+            "Independent",
+            "Follow chassis",
+            "Adaptive fit"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "side": {
+          "default": 2,
+          "maximum": 50,
+          "minimum": 0,
+          "title": "Side",
+          "type": "number"
+        },
+        "top": {
+          "default": 3,
+          "maximum": 50,
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        },
+        "tyre": {
+          "default": 3,
+          "maximum": 50,
+          "minimum": 0,
+          "title": "Tyre",
+          "type": "number"
+        },
+        "cable": {
+          "default": 3,
+          "maximum": 50,
+          "minimum": 0,
+          "title": "Cable",
+          "type": "number"
+        },
+        "edge": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Edge",
+          "type": "number"
+        },
+        "smooth": {
+          "default": 6,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Smooth",
+          "type": "number"
+        },
+        "build": {
+          "default": "Solid plate",
+          "enum": [
+            "Solid plate",
+            "Ribbed",
+            "Perimeter",
+            "Ladder",
+            "Bathtub",
+            "Modular",
+            "Double deck"
+          ],
+          "title": "Build",
+          "type": "string"
+        },
+        "rib": {
+          "default": 3,
+          "maximum": 30,
+          "minimum": 0.1,
+          "title": "Rib",
+          "type": "number"
+        },
+        "height": {
+          "default": 5,
+          "maximum": 150,
+          "minimum": 0.1,
+          "title": "Height",
+          "type": "number"
+        },
+        "bosses": {
+          "default": false,
+          "title": "Bosses",
+          "type": "boolean"
+        },
+        "bedX": {
+          "default": 220,
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Bedx",
+          "type": "number"
+        },
+        "bedY": {
+          "default": 220,
+          "exclusiveMinimum": 0,
+          "maximum": 2000,
+          "title": "Bedy",
+          "type": "number"
+        }
+      },
+      "required": [
+        "shape",
+        "front",
+        "rear",
+        "waist"
+      ],
+      "title": "Chassis",
+      "type": "object"
+    },
     "Component": {
       "additionalProperties": false,
       "properties": {
+        "chassis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Chassis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "packages": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 5,
+                "minItems": 5,
+                "type": "array"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Packages"
+        },
         "template": {
           "enum": [
             "horn",
@@ -661,6 +879,17 @@
     "Vehicle": {
       "additionalProperties": false,
       "properties": {
+        "chassis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Chassis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "bodyStyle": {
           "default": "Drift",
           "enum": [

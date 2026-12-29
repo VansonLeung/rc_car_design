@@ -1,0 +1,123 @@
+.deckCanvas {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: max(310px, 47cqh);
+  background: #0d151e;
+  overflow: hidden;
+}
+.deckCanvas svg[aria-label] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  touch-action: none;
+}
+.deckVertex {
+  cursor: grab;
+  outline: none;
+}
+.deckVertex:hover circle:first-child,
+.deckVertex:focus-visible circle:first-child {
+  fill: #fff;
+}
+.insertEdge {
+  cursor: copy;
+}
+.insertEdge:hover {
+  stroke: #5bdfbf55;
+}
+.edgeText {
+  paint-order: stroke;
+  stroke: #0c151e;
+  stroke-width: 0.9px;
+}
+.planZoom {
+  position: absolute;
+  right: 10px;
+  top: 9px;
+  display: flex;
+  gap: 4px;
+  z-index: 1;
+}
+.planZoom button,
+.deckActions button,
+.deckActions select {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 5px 9px;
+}
+.deckActions,
+.deckLegend {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.deckActions [aria-pressed="true"] {
+  color: #99e6ff;
+  border-color: #5697af;
+  background: #163140;
+}
+.deckToolbar {
+  padding: 10px 14px;
+}
+.deckLegend {
+  font-size: 11px;
+  padding: 0 15px 9px;
+  color: #a8b6c4;
+  gap: 10px;
+}
+.deckLegend b {
+  font-weight: 500;
+  color: #ba91fb;
+}
+.deckLegend b:nth-of-type(2) {
+  color: #76baff;
+}
+.deckLegend b:nth-of-type(3) {
+  color: #f5c46a;
+}
+.deckLegend b:last-child {
+  color: #ff8678;
+}
+.deckOptions label.deckToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deckOptions label.deckToggle input {
+  width: 15px;
+  accent-color: var(--accent);
+}
+.deckReport {
+  padding: 4px 18px 18px;
+  color: #b6c3d3;
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .deckCanvas {
+    min-height: 300px;
+  }
+  .deckToolbar {
+    padding: 8px;
+  }
+  .deckToolbar button {
+    padding: 4px 7px;
+  }
+}
+.deckAlert {
+  color: #ffbd80;
+  font-size: 12px;
+  padding: 6px 14px;
+  background: #32251d;
+}
+@media screen and (min-width: 1360px) and (max-width: 1530px) {
+  .labNav button {
+    padding-inline: 5px;
+  }
+  .labNav button svg {
+    width: 14px;
+  }
+}

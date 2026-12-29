@@ -1,3 +1,5 @@
+import { designedDeck, type DeckPiece } from "./chassisCad";
+import { outlineError, problem, contour, vertices } from "./outline";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { bar, deck, plate, shell, imported } from "./fabrication";
@@ -68,10 +70,10 @@ function gear(p: Component) {
     q.face,
   );
 }
-export function geometry(p: Component): T.BufferGeometry {
+export function geometry(p: Component, piece?: DeckPiece): T.BufferGeometry {
   const unit = p.values.unitScale;
   if (unit && unit > 0 && unit !== 1)
-    return geometry(referencePart(p, 1 / unit)).scale(unit, unit, unit);
+    return geometry(referencePart(p, 1 / unit), piece).scale(unit, unit, unit);
   const t = p.template,
     q = p.values,
     r = q.screw / 2;
@@ -81,6 +83,9 @@ export function geometry(p: Component): T.BufferGeometry {
   }
   const vehicle = {
     ...q,
+    chassis: p.chassis,
+    packages: p.packages,
+    modelScale: 10,
     frontMount: mountMethods[q.frontKind] ?? "none",
     rearMount: mountMethods[q.rearKind] ?? "none",
     magnetShape: q.squareMagnet ? "square" : "round",
@@ -88,8 +93,17 @@ export function geometry(p: Component): T.BufferGeometry {
     formulaStyle: specs.formulaStyle.enum[q.formulaIndex] ?? "Compact",
     bodyStyle: specs.bodyStyle.enum[q.styleIndex] ?? "Drift",
   } as unknown as Vehicle;
-  if (t === "deck") return deck(vehicle);
+  if (t === "deck") {
+    const error = outlineError(vehicle);
+    if (error) throw Error(error);
+    return vehicle.chassis ? designedDeck(vehicle, piece) : deck(vehicle);
+  }
   if (t === "shell") {
+    if (vehicle.chassis && vehicle.chassis.mode !== "Independent") {
+      const error =
+        problem(vertices(vehicle)) || problem(contour(vehicle), true);
+      if (error) throw Error(error);
+    }
     check(
       q.arch + 2 * q.wall < q.overhang &&
         q.arch * 2 < q.wheelbase &&

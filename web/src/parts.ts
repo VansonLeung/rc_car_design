@@ -1,3 +1,4 @@
+import { equipment } from "./adaptive";
 import {
   deckCentre,
   mountKeys,
@@ -17,6 +18,8 @@ import {
   type Suspension,
 } from "./suspension";
 export type Component = {
+  chassis?: import("./outline").Chassis | null;
+  packages?: number[][] | null;
   template: string;
   name: string;
   values: Record<string, number>;
@@ -497,7 +500,7 @@ export function definition(lab: LabProps, key: string): Component {
   const saved = lab.workshop.library[key];
   const ref = saved?.template ?? key;
   const t = templates[ref];
-  const part = saved
+  const part: Component = saved
     ? { ...plainSurface, ...saved }
     : {
         ...plainSurface,
@@ -531,7 +534,18 @@ export function definition(lab: LabProps, key: string): Component {
   const scale = key === ref ? hardwareScale(lab.v) : 1;
   if (key === ref && scale !== 1) values.unitScale = scale;
   if (key === "shell" || key === "deck") {
+    part.chassis = lab.v.chassis;
     if (key === "shell") {
+      if (lab.v.chassis)
+        Object.assign(values, {
+          deck: lab.v.deck,
+          clearance: lab.v.clearance,
+          thickness: lab.v.thickness,
+        });
+      part.packages =
+        lab.v.chassis?.mode === "Adaptive fit"
+          ? equipment(lab.v, lab.g).map((e) => e.box)
+          : null;
       if (lab.v.kiosk) values.kiosk = 1;
       if (lab.v.bodyStyle === "Formula 1") {
         values.formulaIndex = specs.formulaStyle.enum.indexOf(

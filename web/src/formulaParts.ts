@@ -1,3 +1,4 @@
+import { withEquipment } from "./adaptive";
 import * as T from "three";
 import {
   coverHeight,
@@ -232,7 +233,10 @@ function isPanel(name: FormulaPart): name is (typeof panels)[number] {
 }
 export function printableFormula(lab: LabProps, name: FormulaPart) {
   const factor = hardwareScale(lab.v);
-  const v = referenceVehicle(lab.v);
+  const v = withEquipment(
+    referenceVehicle(lab.v),
+    referenceLayout(lab.g, factor),
+  );
   const build = () => {
     if (!isPanel(name)) return detail(v, name);
     const skin = shell(referenceLayout(lab.g, factor), v);

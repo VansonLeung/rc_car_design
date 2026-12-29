@@ -12,6 +12,27 @@ Use **Enter fullscreen** at the top right when your browser supports it. Press *
 
 The editor and preview scroll independently. Use **Show details** to jump to the charts, checks or exports below the preview, then **Back to preview** to return. On phones, swipe the lab tabs sideways and use **Go to settings** to reach the controls below the model. Tap the active lab tab to return to the top.
 
+## Chassis Designer
+
+Choose **Chassis designer → Chassis shape**. **Standard** keeps the platform deck, rear notch and original shell. Try **Trapezium** for a narrower nose, **Reverse trapezium** for a narrower rear or **Narrow waist** for side cutouts. The other starting shapes are Rectangle, Octagon, Diamond and Formula. Changing presets resets the shape dimensions. Save a copy to keep alternative outlines.
+
+1. Set the front and rear widths. Some presets also have a middle width. **Deck width** is the nominal platform dimension used for new presets and standard screw locations. The rulers show the finished shape.
+2. In **Outline**, the front points left. Drag a vertex, click an edge to insert a point, or enter precise X and Y coordinates. This converts the shape to **Custom**, with up to 128 vertices. Concave recesses are allowed. The axles stay fixed. Presets resize with wheelbase while custom coordinates stay in millimetres.
+3. Turn off **Mirror left and right** to edit one side. Turning it back on copies the right side. Use the undo and redo arrows while editing. **Snap** controls dragging. The number fields bypass snapping. Set **Corner treatment** to Round or Chamfer. Short edges limit the setback.
+4. Read the overlay in **Keep-out zones**. Purple shows wheel and steering motion, blue marks installed hardware, amber marks low tyre clearance and red indicates a possible overlap or unsupported footprint. **Auto-trim** cuts the front wheel sweep and clearance band from the deck for the current steering setup. Check both setups after trimming. Undo to restore the previous outline.
+5. Review **Deck 3D** and **Shell fit**. The screw centres move inwards where necessary unless **Lock standard screw centres** is enabled. Custom decks place body bridges directly on the deck at the selected stations. Check the feet and any mount warnings, especially on open frames.
+6. Choose **Construction** and inspect **Print & fit checks**. Crossed outlines and insufficient screw margins block deck export. The volume, full-density mass, centroid and axis-aligned print-bed check refer to the selected piece. These estimates exclude infill, supports, hardware and installed electronics.
+
+### Shell adaptation
+
+**Design constraints** is shared with **3D assembly** and **Body designer**. Independent preserves the original body. Follow chassis adjusts the cross-sections using the outer deck edges. Adaptive fit also accounts for the servo, battery, ESC, kiosk transmitter, motor, gears and output case. Set the side, component and cable allowances and adjust shell blending. Both fitting modes retain a symmetric shell, covering the wider side of an asymmetric deck. Deep recesses are bridged. Check overhangs separately.
+
+The wheel zones combine sampled steering positions with lateral suspension displacement and camber when suspension is enabled. These are conservative top views. Steering links and kiosk wiring are overlays. The height allowance does not route cables or reposition imported parts. Check the physical fit, full steering lock, suspension travel, access to the battery and camera view before printing.
+
+### Chassis exports
+
+**Export deck STL** exports the complete lower deck or the selected module, upper deck or reinforcement. Ribbed and bathtub decks already include their reinforcement. Use the separate reinforcement with a plain plate if printing in layers. Perimeter and ladder frames need support pads wherever a component spans an opening. The modular front, centre and rear sections have matching flat seams at 30% and 72% of wheelbase. Plan joints and fasteners. A double deck needs the lower plate with its pillars and the separate upper plate. Export the shell in **Body designer** and the supports in **Body mounting**.
+
 ## Parts Designer
 
 Start with **Servo horn**. Select **Link holes**, set it to three, then change **Horn radius** and inspect the result in top view. Open **Servo** to see the new radius applied to the actuator. The outermost hole defines the nominal radius. The extra holes provide fit options. The shaft opening is a plain bore.

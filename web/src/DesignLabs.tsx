@@ -1,3 +1,5 @@
+import { DesignConstraints } from "./DesignConstraints";
+import { outlineError, vertices, problem, contour } from "./outline";
 import {
   options as formulaOptions,
   printableFormula,
@@ -277,7 +279,12 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
   const cover = checks.find((c) => c.label === "Formula cover");
   const formula = v.bodyStyle === "Formula 1";
   const formulaPart = formulaOptions(v).find((n) => n === which);
+  const outlineIssue =
+    v.chassis &&
+    v.chassis.mode !== "Independent" &&
+    (problem(vertices(v)) || problem(contour(v), true));
   const bodyValid =
+    !outlineIssue &&
     v.arch + 2 * v.wall < v.overhang &&
     v.arch * 2 < v.wheelbase &&
     v.sill < g.diameter / 2 &&
@@ -332,6 +339,7 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
         }
       >
         <PlatformButton lab={lab} />
+        <DesignConstraints lab={lab} />
         {body && formula && (
           <div className="presetControls formulaControls">
             <label>
@@ -581,7 +589,13 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
                 body
                   ? [
                       ["Length", bodyLength(v), "mm"],
-                      ["Width", v.bodyW, "mm"],
+                      [
+                        v.chassis && v.chassis.mode !== "Independent"
+                          ? "Base width"
+                          : "Width",
+                        v.bodyW,
+                        "mm",
+                      ],
                       ["Wall", v.wall, "mm"],
                     ]
                   : [
@@ -591,6 +605,11 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
                     ]
               }
             />
+            {which === "Deck" && outlineError(v) && (
+              <div role="alert" className="errorBox">
+                {outlineError(v)}
+              </div>
+            )}
             {cover && !cover.pass && (
               <div className="errorBox" role="alert">
                 {cover.info}. Check the cowl rise, body width and component
@@ -605,9 +624,10 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
             )}
             {(body || which === "Body shell" || formulaPart) && !bodyValid && (
               <div className="errorBox">
-                {formula
-                  ? "Check both overhangs, sidepod width, roof height and shell thickness."
-                  : "Leave the wheel arches inside the bumpers and below the roof."}
+                {outlineIssue ||
+                  (formula
+                    ? "Check both overhangs, sidepod width, roof height and shell thickness."
+                    : "Leave the wheel arches inside the bumpers and below the roof.")}
                 Keep the sill below axle height.
               </div>
             )}
@@ -640,8 +660,9 @@ export function DesignLab({ lab, body }: { lab: LabProps; body: boolean }) {
             <button
               className="primary"
               disabled={
-                (which === "Body shell" || formulaPart !== undefined) &&
-                !bodyValid
+                (which === "Deck" && !!outlineError(v)) ||
+                ((which === "Body shell" || formulaPart !== undefined) &&
+                  !bodyValid)
               }
               onClick={() => {
                 try {

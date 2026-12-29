@@ -1,4 +1,4 @@
-import init, { type Manifold } from "manifold-3d";
+import init, { type Manifold, type CrossSection } from "manifold-3d";
 import wasm from "manifold-3d/manifold.wasm?url";
 import * as T from "three";
 
@@ -10,15 +10,15 @@ const M = api.Manifold;
 
 // Manifold solids own WASM allocations. Only copied Three buffers escape this scope.
 export function cad<R>(build: (tools: ReturnType<typeof toolsFor>) => R): R {
-  const pool: Manifold[] = [];
+  const pool: (Manifold | CrossSection)[] = [];
   try {
     return build(toolsFor(pool));
   } finally {
     for (const s of pool.reverse()) s.delete();
   }
 }
-function toolsFor(pool: Manifold[]) {
-  function own(s: Manifold) {
+function toolsFor(pool: (Manifold | CrossSection)[]) {
+  function own<T extends Manifold | CrossSection>(s: T) {
     pool.push(s);
     return s;
   }
@@ -100,6 +100,15 @@ function toolsFor(pool: Manifold[]) {
     );
   }
   return {
+    polygon: (p: [number, number][]) =>
+      own(api.CrossSection.ofPolygons(p, "EvenOdd")),
+    offset: (p: CrossSection, d: number) =>
+      own(own(p.offset(d, "Round", 2, 24)).simplify(0.002)),
+    simplify: (p: CrossSection, tolerance: number) =>
+      own(p.simplify(tolerance)),
+    clean: (s: Manifold) => own(s.simplify(0.002)),
+    subtract: (p: CrossSection, q: CrossSection) => own(p.subtract(q)),
+    prism: (p: CrossSection, h: number) => own(p.extrude(h)),
     hull,
     intersect,
     scale,

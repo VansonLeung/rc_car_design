@@ -1,3 +1,4 @@
+import { contains, contour, rect } from "./outline";
 import { transmission, gearProblem } from "./transmission";
 import schema from "../../docs/profile.schema.json";
 import { nearest, type Layout, type Pose, type Id } from "./model";
@@ -6,6 +7,7 @@ export const specs = schema.$defs.Vehicle.properties;
 export type Param = Exclude<
   keyof typeof specs,
   | "rearClearance"
+  | "chassis"
   | "parts"
   | "frontMount"
   | "rearMount"
@@ -71,6 +73,8 @@ export const mountExtras = [
 ];
 export type MountMethod = (typeof mountMethods)[number];
 export type Vehicle = Record<Param, number> & {
+  chassis: import("./outline").Chassis | null;
+  packages?: number[][] | null;
   rearClearance: number | null;
   formulaStyle: (typeof specs.formulaStyle.enum)[number];
   formulaAccent: string;
@@ -272,19 +276,21 @@ export function checkFit(
       "Check cell spacing, casing and leads",
     );
   const half = v.deck / 2;
+  const onDeck = (x: number, y: number, w: number, l: number) =>
+    v.chassis
+      ? contains(contour(v), rect(x, y, w, l))
+      : Math.abs(x) + w / 2 <= half &&
+        y - l / 2 >= -v.wheelbase + 10 * scale &&
+        y + l / 2 <= -20 * scale;
   check(
     "Battery on deck",
-    Math.abs(v.packX) + v.packW / 2 <= half &&
-      v.packY - v.packL / 2 >= -v.wheelbase + 10 * scale &&
-      v.packY + v.packL / 2 <= -20 * scale,
+    onDeck(v.packX, v.packY, v.packW, v.packL),
     "Check the battery footprint",
   );
   const sx = v.servoX + v.servoW / 4;
   check(
     "Servo on deck",
-    Math.abs(sx) + v.servoW / 2 <= half &&
-      v.servoY + v.servoD / 2 <= -20 * scale &&
-      v.servoY - v.servoD / 2 >= -v.wheelbase + 10 * scale,
+    onDeck(sx, v.servoY, v.servoW, v.servoD),
     "Check case footprint and mounting tabs",
   );
   const { motors, envelope } = power;
@@ -328,9 +334,7 @@ export function checkFit(
         Math.abs(y - b.y) >= (b.l + l) / 2;
       check(
         b.name + " placement",
-        Math.abs(b.x) + b.w / 2 <= half &&
-          b.y + b.l / 2 <= -20 * scale &&
-          b.y - b.l / 2 >= -v.wheelbase + 10 * scale &&
+        onDeck(b.x, b.y, b.w, b.l) &&
           clear(sx, v.servoY, v.servoW + 8 * scale, v.servoD) &&
           boards.every((o) => b === o || clear(o.x, o.y, o.w, o.l)) &&
           motors.every(({ motor }) =>

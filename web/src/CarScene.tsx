@@ -1,3 +1,6 @@
+import { screwLift, holes, contour, margin, rangeAt } from "./outline";
+import { designedDeck, type DeckPiece } from "./chassisCad";
+import { withEquipment, envelopeAt } from "./adaptive";
 import { Rulers, measure, type Measure, type RulerHandle } from "./Rulers";
 import { formulaVisuals } from "./formulaParts";
 import { tail } from "./formula";
@@ -51,6 +54,7 @@ type SceneOptions = {
   solo?: boolean;
   pick?: (id: string) => void;
   preview?: Component;
+  deckPiece?: DeckPiece;
   dimensioned?: boolean;
   measure?: Measure;
   axleView?: "F" | "R";
@@ -229,6 +233,20 @@ export function buildCar(
     }
   }
   const deckMesh = part(deck(v, axleView), carbon, 0, 0, v.clearance);
+  if (v.chassis?.build === "Double deck") {
+    try {
+      part(
+        designedDeck(v, "Upper deck"),
+        carbon,
+        0,
+        0,
+        h + v.chassis.height + e,
+      );
+    } catch {
+      /* Base deck remains visible while editing. */
+    }
+  }
+  const outline = contour(v);
   const s = servo(v, g, command, rows),
     p = s.pose,
     driveInfo = drive(v, g, 0, lab.workshop);
@@ -246,7 +264,9 @@ export function buildCar(
     beamZ + 2,
     dark,
   );
-  box(w * 1.8, 9, 4, 0, -L + 16, h + 2 + e * 0.25, carbon);
+  const [lo, hi] = rangeAt(outline, -L + 16);
+  const rearWidth = v.chassis && hi > lo ? Math.min(-lo, hi) : w;
+  box(Math.max(4, rearWidth * 1.8), 9, 4, 0, -L + 16, h + 2 + e * 0.25, carbon);
   for (const sign of [-1, 1]) {
     const railX = (sign < 0 ? g.leftX : g.rightX) + g.railWidth / 2;
     box(
@@ -260,16 +280,19 @@ export function buildCar(
     );
     for (const y of [g.railMin + 4, g.railMax - 4])
       cyl(1.7, 1, railX, y, h + 6 + e * 0.3, steel, car, 8);
-    box(5, L - 80, 5, sign * (w - 4), -L * 0.5, h + 2.5, 0x475669);
+    if (!v.chassis)
+      box(5, L - 80, 5, sign * (w - 4), -L * 0.5, h + 2.5, 0x475669);
     tag = "screw";
-    for (const y of [-L + 43, -38]) {
+    for (const [x, y, r] of holes(v, outline)) {
+      if (sign * x <= 0 || (v.chassis && margin(outline, [x, y]) <= r))
+        continue;
       const screw = definition(lab, "screw");
       part(
         model("screw", () => new T.BoxGeometry(3, 3, 6)),
         steel,
-        sign * (w - 7),
+        x,
         y,
-        h - screw.values.length + e * 0.5,
+        h + screwLift(v) - screw.values.length + e * 0.5,
       );
     }
     tag = "deck";
@@ -1386,12 +1409,13 @@ export function buildCar(
     skin.userData.printableSkin = true;
     skin.position.z = e * 2 + rise;
     car.add(skin);
+    const fitted = withEquipment(v, g);
     const front = v.overhang,
       rear = -L - tail(v),
       sw = v.bodyW,
       bl = e * 2 + rise;
     if (v.bodyStyle === "Formula 1") {
-      for (const { geo, color } of formulaVisuals(v)) {
+      for (const { geo, color } of formulaVisuals(fitted)) {
         const trim = part(geo, color, 0, 0, bl);
         trim.material.side = T.DoubleSide;
       }
@@ -1448,7 +1472,7 @@ export function buildCar(
       }
       if (bus) {
         for (const pos of [front * 0.65, -L * 0.51]) {
-          const x = -sw * 0.496;
+          const x = -envelopeAt(fitted, pos, sw / 2).width * 0.992;
           box(2, 88, v.roof * 0.48, x, pos, bl + v.roof * 0.27, 0x162833);
           for (const post of [-42, 0, 42])
             box(4, 3, v.roof * 0.48, x, pos + post, bl + v.roof * 0.27, carbon);
@@ -1461,37 +1485,47 @@ export function buildCar(
         box(sw * 0.62, 4, 25, 0, front, v.roof * 0.58 + bl, dark);
         for (let j = 0; j < 8; j++)
           box(11, 5, 6, j * 16 - 56, front, v.roof * 0.58 + bl, 0xffae38);
-        for (const side of [-1, 1])
-          box(
-            2,
-            L * 0.9,
-            12,
-            side * (sw / 2 - 1),
-            -L * 0.5,
-            v.roof * 0.56 + bl,
-            0xefe3c4,
-          );
+        if (!v.chassis || v.chassis.mode === "Independent")
+          for (const side of [-1, 1])
+            box(
+              2,
+              L * 0.9,
+              12,
+              side * (sw / 2 - 1),
+              -L * 0.5,
+              v.roof * 0.56 + bl,
+              0xefe3c4,
+            );
       }
       if (!bus)
         for (const side of [-1, 1]) {
-          const x = side * sw * 0.499;
+          const sideAt = (y: number) =>
+            side * envelopeAt(fitted, y, sw / 2).width * 0.998;
           const post = defender ? -L * 0.08 : front * 0.4;
           const belt = (defender ? 0.61 : 0.54) * v.roof;
-          box(18, 6, 10, x + side * 5, post, belt + 4 + bl, dark);
+          box(18, 6, 10, sideAt(post) + side * 5, post, belt + 4 + bl, dark);
           for (const pos of [post - L * 0.19, -L * 0.52]) {
-            box(3, 13, 3, x, pos, belt - 9 + bl, carbon);
+            box(3, 13, 3, sideAt(pos), pos, belt - 9 + bl, carbon);
             box(
               1,
               1,
               belt - v.sill - 5,
-              x,
+              sideAt(pos - 12),
               pos - 12,
               (belt + v.sill) / 2 + bl,
               0x454b51,
             );
           }
-          if (!defender)
-            box(2, L * 0.65, 3, x, -L * 0.67, belt - 6 + bl, steel);
+          if (!defender && (!v.chassis || v.chassis.mode === "Independent"))
+            box(
+              2,
+              L * 0.65,
+              3,
+              sideAt(-L * 0.67),
+              -L * 0.67,
+              belt - 6 + bl,
+              steel,
+            );
         }
       if (defender) {
         const spare = cyl(R, 22, 0, rear - 10, 108 + bl, dark);
@@ -1514,19 +1548,28 @@ export function buildCar(
       const faceH = waist - 8;
       const mid = (-L * v.cabin) / 100;
       for (const sign of [-1, 1]) {
-        const f = (sign * sw) / 2;
+        const sideAt = (y: number) =>
+          sign * envelopeAt(fitted, y, sw / 2).width;
+        const f = sideAt(mid + L * 0.225);
         // Trim, mirrors, handles and spoiler stay separate from the printable shell.
         if (L > 2 * v.arch + 6) {
-          box(
-            4,
-            L - 2 * v.arch - 2,
-            4,
-            f - sign,
-            -L / 2,
-            v.sill + 1 + bl,
-            dark,
-          );
-          box(1.4, 14, 2, f, mid - 6, waist - 6 + bl, dark);
+          const n = v.chassis && v.chassis.mode !== "Independent" ? 32 : 1;
+          const dy = (L - 2 * v.arch - 2) / n;
+          for (let j = 0; j < n; j++) {
+            const y = -L + v.arch + 1 + j * dy,
+              x0 = sideAt(y),
+              x1 = sideAt(y + dy);
+            box(
+              4,
+              Math.hypot(dy, x1 - x0),
+              4,
+              (x0 + x1) / 2 - sign,
+              y + dy / 2,
+              v.sill + 1 + bl,
+              dark,
+            ).rotation.z = -Math.atan2(x1 - x0, dy);
+          }
+          box(1.4, 14, 2, sideAt(mid - 6), mid - 6, waist - 6 + bl, dark);
           box(15, 3, 3, f, mid + L * 0.225, waist + bl, dark);
           box(9, 10, 5, f + sign * 8, mid + L * 0.225, waist + 2 + bl, v.paint);
         }
@@ -1961,7 +2004,7 @@ export function CarScene(options: SceneOptions) {
     if (options.preview) {
       try {
         const item = options.preview;
-        const geo = geometry(item);
+        const geo = geometry(item, options.deckPiece);
         geo.computeBoundingBox();
         const offset = geo.boundingBox!.getCenter(new T.Vector3());
         const floor = geo.boundingBox!.min.z;
@@ -2051,6 +2094,7 @@ export function CarScene(options: SceneOptions) {
     options.axleView,
     options.wheelsOff,
     options.preview,
+    options.deckPiece,
     options.dimensioned,
     rulerTarget,
   ]);

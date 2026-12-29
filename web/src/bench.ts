@@ -1,3 +1,5 @@
+import { chassisChecks } from "./adaptive";
+import { contour, screwLift } from "./outline";
 import { formulaFit } from "./formulaFit";
 import { definition } from "./parts";
 import { corners, config, linkage } from "./suspension";
@@ -14,7 +16,7 @@ export function screwTipHeight(lab: LabProps) {
     pose = deckPose(v),
     unit = hardwareScale(v);
   const { length, shaft } = definition(lab, "screw").values;
-  const z = v.clearance + v.thickness - length;
+  const z = v.clearance + v.thickness + screwLift(v) - length;
   return (
     Math.min(
       ...[-v.wheelbase + 43 * unit, -38 * unit].map((y) => pose.point(y, z).z),
@@ -26,6 +28,7 @@ export function screwTipHeight(lab: LabProps) {
 export function bench(lab: LabProps) {
   const { v, g, rows, workshop } = lab;
   const checks = checkFit(v, g, rows, workshop);
+  checks.push(...chassisChecks(lab));
   if (v.bodyStyle === "Formula 1") checks.push(formulaFit(lab));
   const scale = hardwareScale(v);
   const blocked: string[] = [];
@@ -36,9 +39,9 @@ export function bench(lab: LabProps) {
   let clearance = Infinity;
   const pose = deckPose(v);
   const lowest = Math.min(
-    ...[-20 * scale, -v.wheelbase + 10 * scale - v.tagGap].map(
-      (y) => pose.point(y, v.clearance).z,
-    ),
+    ...contour(v)
+      .map(([, y]) => y)
+      .map((y) => pose.point(y, v.clearance).z),
   );
   checks.push({
     label: "Deck / ground",

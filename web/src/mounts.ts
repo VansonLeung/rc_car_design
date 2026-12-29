@@ -1,3 +1,4 @@
+import { contour, rangeAt, contains, rect } from "./outline";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { skin } from "./skin";
@@ -103,9 +104,19 @@ function station(
   if (method === "none") return;
   const { x, y } = location(v, end),
     b = v.beamSize,
-    rail = v.deck / 2 - 4,
+    path = contour(v),
+    span = rangeAt(path, y),
+    rail = v.chassis ? Math.min(-span[0], span[1]) - b / 2 - 1 : v.deck / 2 - 4,
     pose = deckPose(v),
-    foot = pose.at(y, v.thickness + 5);
+    foot = pose.at(
+      y,
+      v.thickness +
+        (v.chassis?.build === "Double deck"
+          ? v.chassis.height + v.thickness
+          : v.chassis
+            ? 0
+            : 5),
+    );
   const vel = method === "velcro",
     clip = method === "clips",
     mag = method === "magnets";
@@ -127,6 +138,11 @@ function station(
     y + l / 2 < -40 && y - l / 2 > -v.wheelbase + 40,
     "Move onto the deck side rails",
   );
+  if (v.chassis)
+    need(
+      both.every((s) => contains(path, rect(s * rail, y, b, b))),
+      "Move bridge feet onto solid deck material",
+    );
   need(x > w / 2 + 2 && x + w / 2 + 2 < rail, "Check spacing and head width");
   need(
     !clip ||
@@ -165,7 +181,7 @@ function station(
     prefix +
       " beam · " +
       ((beamZ - foot) * unit).toFixed(1) +
-      " mm above rails",
+      (v.chassis ? " mm above deck" : " mm above rails"),
   );
   const mm = (n: number) => +(n * unit).toFixed(2);
   kit.stock.push(
@@ -464,7 +480,7 @@ export function makeKit(lab: LabProps): Kit {
   }
   raw.dispose();
   inspect(kit, ref);
-  if (kit.pieces.length && ref.v.wheelbase > 80) {
+  if (!ref.v.chassis && kit.pieces.length && ref.v.wheelbase > 80) {
     const { deck, wheelbase, clearance, thickness } = ref.v;
     const pose = deckPose(ref.v);
     for (const sign of both)
